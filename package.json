@@ -1,21 +1,33 @@
 {
-  "name": "isometric-collaborative-space",
-  "version": "0.1.0",
-  "description": "Espace collaboratif virtuel en vue isométrique 3D",
+  "name": "insuffle-espace",
+  "version": "3.0.0",
+  "description": "Insuffle Espace : salle de travail virtuelle en 3D isométrique, voix de proximité et outils de facilitation",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
-    "dev": "node server/index.js",
-    "test": "jest --forceExit --detectOpenHandles",
-    "test:gherkin": "node tests/gherkin-runner.js"
+    "dev": "NODE_ENV=development node --watch server/index.js",
+    "test": "jest --forceExit",
+    "test:e2e": "node tests/e2e/run.js"
   },
   "dependencies": {
+    "compression": "^1.8.2",
     "express": "^4.18.2",
     "socket.io": "^4.8.3"
   },
   "devDependencies": {
-    "@cucumber/cucumber": "^12.7.0",
     "jest": "^30.3.0",
     "socket.io-client": "^4.8.3"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testMatch": [
+      "**/tests/*.test.js"
+    ]
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "overrides": {
+    "qs": "^6.16.3"
   }
 }

@@ -1,31 +1,38 @@
-# Guide pour Claude — Insuffle Espace Collaboratif
+# Guide pour Claude : Insuffle Espace
 
-Application Node.js (Express + Socket.io) avec client vanilla JS/Canvas servi par le serveur. Pas d'étape de build.
+Salle de travail virtuelle en 3D isométrique. Serveur Node.js (Express + Socket.io), client en modules JavaScript natifs avec Three.js (copie locale dans `client/vendor/three`). Pas d'étape de build. L'architecture est décrite dans `README.md`.
 
 ## Lancer en local
 
 ```bash
 npm install
-npm start        # http://localhost:3000
-npm test         # 289 tests Jest — doivent rester verts
+npm start          # http://localhost:3000, code de création : insuffle
+npm test           # 96 tests Jest, doivent rester verts
+npm run test:e2e   # parcours réels dans Chromium (Playwright), voir tests/e2e/README.md
+node scripts/apercus.js   # refait les images du site (serveur lancé)
 ```
 
-## Déployer (la base)
+## À savoir avant de modifier
 
-Il faut un hébergeur qui supporte **Node.js 18+** et les **WebSockets** (Render, Railway, Fly.io, ou un VPS).
+- Les règles d'audition, de collision et de chemin sont dans `shared/space.js`, communes au serveur et au navigateur. Ne pas les dupliquer.
+- 1 case = 1 mètre. Dans la 3D, `x` = `x` de la grille et `z` = `y` de la grille.
+- Le serveur décide des droits (`server/realtime.js`). Le client ne fait que les refléter.
+- Les pages HTML sont des gabarits : `{{BASE}}` donne une adresse versionnée, ce qui évite tout problème de cache.
+- Textes en français, phrases courtes, vouvoiement, pas de tiret long.
 
-1. **Commande de build** : `npm install` — **Commande de démarrage** : `npm start`
-2. **Variables d'environnement** :
-   - `PORT` — fourni automatiquement par la plupart des hébergeurs (le serveur lit `process.env.PORT`, défaut 3000)
-   - `CLIENT_ORIGIN` — en production, mettre le domaine exact du site (ex. `https://espace.insuffle.com`) pour verrouiller le CORS
-3. **HTTPS obligatoire** en production : le micro et le partage d'écran (WebRTC) ne marchent qu'en HTTPS. Les hébergeurs cloud le fournissent d'office; sur un VPS, mettre un reverse proxy Caddy ou nginx + Let's Encrypt devant.
-4. **Persistance** : les salles sont sauvegardées sur disque dans `data/rooms/`. Pour qu'elles survivent aux redéploiements, attacher un disque persistant sur ce dossier (Render Disk, volume Fly/Railway). Sans disque, l'app marche mais les salles repartent de zéro à chaque déploiement.
-5. **Vérification** : `GET /health` répond `{ status: "ok", rooms: N, uptime: … }`.
+## Déployer
 
-Exemple VPS minimal :
+Il faut un hébergeur qui supporte **Node.js 18+** et les **WebSockets** (VPS, Render, Railway, Fly.io).
+
+1. **Build** : `npm install`. **Démarrage** : `npm start`.
+2. **Variables** : `PORT` (défaut 3000), `PUBLIC_URL` (adresse du site), `CLIENT_ORIGIN` (domaine exact), `INSUFFLE_CREATE_CODE` et `INSUFFLE_ADMIN_KEY` (à changer : les valeurs par défaut sont publiques), `TURN_URLS` + `TURN_SECRET` si un relais existe. Liste complète dans le `README.md`.
+3. **HTTPS obligatoire** : sans lui, ni micro, ni caméra, ni partage d'écran. Sur un VPS, mettre Caddy ou nginx + Let's Encrypt devant, avec les WebSockets activés.
+4. **Persistance** : les salles sont dans `data/rooms/` (ou `DATA_DIR`). Ne jamais effacer ce dossier. Sur un hébergeur cloud, y attacher un disque persistant.
+5. **Vérifier** : `GET /health` répond `{ status: "ok", … }`.
+
+Mise à jour sur le VPS :
 
 ```bash
-git clone https://github.com/ylureault/isometric.git && cd isometric
-npm install
-PORT=3000 CLIENT_ORIGIN=https://mondomaine.com npm start   # derrière Caddy/nginx en HTTPS
+git pull && npm install
+# puis redémarrer le service (pm2 restart … ou systemctl restart …)
 ```

@@ -1,11 +1,22 @@
-// Room Manager: complete server-side room state management (hardened)
+// État des salles côté serveur : participants, mobilier, tableaux, votes,
+// minuteurs, droits. Aucune notion de réseau ici : les méthodes valident,
+// modifient, planifient la sauvegarde et rendent un résultat.
 
 const crypto = require('crypto');
 const CONSTANTS = require('../shared/constants');
 const Environments = require('../client/js/environments');
+const Space = require('../shared/space');
 const Persistence = require('./persistence');
 
-// Constant-time string comparison to avoid timing side-channels on the creator token.
+const SNAPSHOT_VERSION = 3;
+const HAIR_STYLES = ['court', 'long', 'carre', 'chignon', 'boucle', 'crete', 'chauve'];
+const POSES = ['stand', 'sit'];
+
+const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+// Comparaison à temps constant : un jeton ne se devine pas au chronomètre.
 function safeEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -15,688 +26,520 @@ class RoomManager {
   constructor(opts) {
     opts = opts || {};
     this.rooms = new Map();
-    this._cleanupTimers = new Map(); // roomId -> timeoutId for empty room cleanup
+    this._cleanupTimers = new Map();
 
-    // Durable storage. Disabled under test (NODE_ENV=test) so the suite stays
-    // hermetic; enabled in normal runs so rooms survive restarts and long gaps.
-    const persistEnabled = opts.persist != null
-      ? opts.persist
-      : process.env.NODE_ENV !== 'test' && process.env.PERSIST !== 'off';
-    this.persistence = new Persistence({ enabled: persistEnabled, dir: opts.persistDir });
+    // Pas de disque pendant les tests, sauf demande explicite.
+    const persist = opts.persist != null ? opts.persist : process.env.NODE_ENV !== 'test' && process.env.PERSIST !== 'off';
+    this.persistence = new Persistence({ enabled: persist, dir: opts.persistDir });
 
-    // Rehydrate previously saved rooms (so a URL still works weeks later).
     if (this.persistence.enabled) {
-      for (const snap of this.persistence.loadAll()) {
-        try {
-          const room = this._hydrate(snap);
-          if (room) this.rooms.set(room.id, room);
-        } catch (e) {
-          console.error('[room-manager] failed to hydrate room', snap && snap.id, e.message);
-        }
-      }
-      // Autosave active rooms so a crash loses at most a few seconds of work.
       this._autosaveInterval = setInterval(() => this._autosave(), 15000);
       if (this._autosaveInterval.unref) this._autosaveInterval.unref();
     }
-
-    // Periodic sweep: clean up stale rooms, disconnected zombies, orphaned timers
-    this._sweepInterval = setInterval(() => this._periodicSweep(), CONSTANTS.ROOM_CLEANUP_INTERVAL);
+    this._sweepInterval = setInterval(() => this._sweep(), CONSTANTS.ROOM_CLEANUP_INTERVAL);
+    if (this._sweepInterval.unref) this._sweepInterval.unref();
   }
 
-  // --- Persistence: snapshot / hydrate ---
+  /* ================= Création, chargement, sauvegarde ================= */
 
-  // Build a plain, durable snapshot of a room (drops live/socket-bound state).
-  _snapshot(room) {
-    const tables = [];
-    for (const [, t] of room.tables) {
-      tables.push({ id: t.id, name: t.name, x: t.x, y: t.y, width: t.width, height: t.height, shape: t.shape });
-    }
-    const whiteboards = [];
-    for (const [, wb] of room.whiteboards) {
-      whiteboards.push({
-        id: wb.id, x: wb.x, y: wb.y, radius: wb.radius, tableId: wb.tableId,
-        strokes: wb.strokes || [], texts: wb.texts || [], postits: wb.postits || [],
-      });
-    }
-    const tableNotes = [];
-    for (const [tid, n] of room.tableNotes) tableNotes.push([tid, n]);
-    const themePresets = [];
-    for (const [name, t] of room.themePresets) themePresets.push([name, t]);
-    const subRooms = [];
-    if (room.subRooms) {
-      for (const [, sr] of room.subRooms) {
-        subRooms.push({ id: sr.id, name: sr.name, x: sr.x, y: sr.y, width: sr.width, height: sr.height });
-      }
-    }
+  _blankRoom(id) {
     return {
-      id: room.id, name: room.name, environment: room.environment, gridSize: room.gridSize,
-      format: room.format || null,
-      creatorToken: room.creatorToken, inviteCode: room.inviteCode, password: room.password,
-      theme: room.theme, themePresets, furniture: room.furniture || [],
-      tables, tableNotes, whiteboards, subRooms,
-      audioRadius: room.audioRadius, stats: room.stats, closed: room.closed, locked: room.locked, zoneLabels: room.zoneLabels || {},
-      createdAt: room.createdAt,
-      nextTableId: room.nextTableId, nextWhiteboardId: room.nextWhiteboardId,
-      nextVoteId: room.nextVoteId, nextTimerId: room.nextTimerId, nextJoinOrder: room.nextJoinOrder,
-      savedAt: Date.now(),
-    };
-  }
-
-  // Rebuild a full in-memory room from a snapshot (empty live state).
-  _hydrate(snap) {
-    if (!snap || !snap.id) return null;
-    const room = {
-      id: snap.id,
-      name: snap.name || 'Room',
-      environment: snap.environment || 'open-space',
-      gridSize: snap.gridSize || CONSTANTS.GRID_DEFAULT,
-      format: snap.format || null,
-      creatorSocketId: null,
-      creatorToken: snap.creatorToken || crypto.randomBytes(16).toString('hex'),
+      id, name: 'Salle', environment: 'open-space', gridSize: CONSTANTS.GRID_DEFAULT,
+      creatorSocketId: null, creatorClaimed: false,
+      creatorToken: crypto.randomBytes(16).toString('hex'),
       participants: new Map(),
-      tables: new Map(),
-      furniture: Array.isArray(snap.furniture) ? snap.furniture : [],
-      theme: snap.theme || { floorColor1: null, floorColor2: null, bgColor: '#0a0a1a', glowColor: '#7eb8da', mode: 'dark', preset: null },
-      themePresets: new Map(snap.themePresets || []),
-      activeScreenShare: null,
-      whiteboards: new Map(),
-      votes: new Map(),
-      timers: new Map(),
-      tableNotes: new Map(snap.tableNotes || []),
-      raisedHands: new Map(),
-      collabSpaces: new Map(),
-      subRooms: new Map(),
+      members: new Map(),      // clientId → ce qu'on retient d'une personne entre deux visites
+      kicked: new Map(),       // clientId → fin de l'exclusion
+      furniture: [], furnished: false, customized: false,
+      theme: { floorColor1: null, floorColor2: null, bgColor: '#0a0a1a', glowColor: '#7eb8da', mode: 'dark', preset: null },
+      themePresets: new Map(),
+      shares: new Map(),       // socketId → partage d'écran en cours
+      whiteboards: new Map(), tableNotes: new Map(),
+      votes: new Map(), timers: new Map(), raisedHands: new Map(),
       chatHistory: [],
-      closed: !!snap.closed,
-      locked: !!snap.locked,
-      zoneLabels: snap.zoneLabels || {},
-      createdAt: snap.createdAt || Date.now(),
-      nextTableId: snap.nextTableId || 1,
-      nextWhiteboardId: snap.nextWhiteboardId || 1,
-      nextVoteId: snap.nextVoteId || 1,
-      nextTimerId: snap.nextTimerId || 1,
-      nextJoinOrder: snap.nextJoinOrder || 1,
-      password: snap.password || null,
-      inviteCode: snap.inviteCode || this._generateInviteCode(),
-      audioRadius: snap.audioRadius || CONSTANTS.AUDIO_RADIUS,
-      stats: snap.stats || { messagesSent: 0, reactionsCount: 0, timeActive: Date.now() },
+      closed: false, locked: false, password: null,
+      inviteCode: this._generateInviteCode(),
+      audioRadius: CONSTANTS.AUDIO_RADIUS,
+      createdAt: Date.now(), lastActive: Date.now(),
+      nextWhiteboardId: 1, nextVoteId: 1, nextTimerId: 1, nextJoinOrder: 1,
+      stats: { messagesSent: 0, reactionsCount: 0, timeActive: Date.now() },
+      _space: null,
     };
-    for (const t of (snap.tables || [])) {
-      room.tables.set(t.id, { id: t.id, name: t.name, x: t.x, y: t.y, width: t.width, height: t.height, shape: t.shape, participants: new Set() });
-    }
-    for (const wb of (snap.whiteboards || [])) {
-      room.whiteboards.set(wb.id, {
-        id: wb.id, x: wb.x, y: wb.y, radius: wb.radius, tableId: wb.tableId,
-        strokes: wb.strokes || [], texts: wb.texts || [], postits: wb.postits || [],
-        activeUsers: new Set(),
-      });
-    }
-    for (const sr of (snap.subRooms || [])) {
-      room.subRooms.set(sr.id, { id: sr.id, name: sr.name, x: sr.x, y: sr.y, width: sr.width, height: sr.height, participants: new Set() });
-    }
-    return room;
-  }
-
-  _persist(roomId) {
-    if (!this.persistence.enabled) return;
-    this.persistence.save(roomId, () => {
-      const r = this.rooms.get(roomId);
-      return r ? this._snapshot(r) : null;
-    });
-  }
-
-  // Save every room that currently has people in it (called on an interval).
-  _autosave() {
-    for (const [roomId, room] of this.rooms) {
-      if (room.participants.size > 0) this._persist(roomId);
-    }
-  }
-
-  flush() {
-    if (!this.persistence.enabled) return;
-    for (const [roomId, room] of this.rooms) {
-      if (room.participants.size > 0) {
-        this.persistence._writeNow(roomId, () => this._snapshot(room));
-      }
-    }
-    this.persistence.flushAll();
-  }
-
-  // --- Periodic maintenance ---
-  _periodicSweep() {
-    const now = Date.now();
-    for (const [roomId, room] of this.rooms) {
-      // Clean up zombie disconnected participants (older than 2x the reconnect timeout)
-      for (const [sid, p] of room.participants) {
-        if (p.disconnected && p.disconnectedAt && (now - p.disconnectedAt > CONSTANTS.DISCONNECTED_CLEANUP_TIMEOUT * 2)) {
-          this.leaveRoom(roomId, sid);
-        }
-      }
-
-      // Clean up orphaned timers (running but room is empty or very old)
-      for (const [timerId, timer] of room.timers) {
-        if (timer.running && !timer.paused) {
-          const elapsed = (now - timer.startedAt) / 1000;
-          if (elapsed > timer.duration + 60) {
-            timer.running = false;
-          }
-        }
-      }
-
-      // Clean up stale votes
-      for (const [voteId, vote] of room.votes) {
-        if (vote.active && (now - vote.createdAt > (vote.duration + 300) * 1000)) {
-          vote.active = false;
-        }
-      }
-
-      // Reclaim empty collab spaces and sub-rooms (otherwise they leak forever)
-      if (room.collabSpaces) {
-        for (const [spaceId, space] of room.collabSpaces) {
-          if (space.users.size === 0 && space.screens.size === 0) {
-            room.collabSpaces.delete(spaceId);
-          }
-        }
-      }
-      if (room.subRooms) {
-        for (const [subRoomId, sr] of room.subRooms) {
-          if (sr.participants.size === 0) {
-            room.subRooms.delete(subRoomId);
-          }
-        }
-      }
-
-      // Evict truly empty rooms from memory (snapshot kept on disk)
-      if (room.participants.size === 0 && (now - room.createdAt > CONSTANTS.EMPTY_ROOM_CLEANUP_TIMEOUT)) {
-        this._evictRoom(roomId);
-      }
-    }
-  }
-
-  // Optional hook fired right before a room is removed, so the transport layer
-  // (index.js) can clear any setInterval/setTimeout it owns for that room.
-  setDestroyHook(fn) {
-    this._onDestroy = typeof fn === 'function' ? fn : null;
-  }
-
-  // Evict an empty room from memory but KEEP its durable snapshot on disk, so a
-  // returning participant (even weeks later) gets the room back via lazy-load.
-  _evictRoom(roomId) {
-    const room = this.rooms.get(roomId);
-    const timerId = this._cleanupTimers.get(roomId);
-    if (timerId) {
-      clearTimeout(timerId);
-      this._cleanupTimers.delete(roomId);
-    }
-    if (room && this._onDestroy) {
-      try { this._onDestroy(room); } catch (e) { /* never let a hook break cleanup */ }
-    }
-    // Persist a final snapshot before dropping it from memory.
-    if (room && this.persistence.enabled) {
-      this.persistence._writeNow(roomId, () => this._snapshot(room));
-    }
-    this.rooms.delete(roomId);
-  }
-
-  // Permanently delete a room: from memory AND from disk (used by closeRoom).
-  _destroyRoom(roomId) {
-    const room = this.rooms.get(roomId);
-    const timerId = this._cleanupTimers.get(roomId);
-    if (timerId) {
-      clearTimeout(timerId);
-      this._cleanupTimers.delete(roomId);
-    }
-    if (room && this._onDestroy) {
-      try { this._onDestroy(room); } catch (e) { /* never let a hook break cleanup */ }
-    }
-    this.rooms.delete(roomId);
-    this.persistence.remove(roomId);
-  }
-
-  _scheduleRoomCleanup(roomId) {
-    const existing = this._cleanupTimers.get(roomId);
-    if (existing) clearTimeout(existing);
-
-    const tid = setTimeout(() => {
-      this._cleanupTimers.delete(roomId);
-      const r = this.rooms.get(roomId);
-      if (r && r.participants.size === 0) {
-        this._evictRoom(roomId);
-      }
-    }, CONSTANTS.EMPTY_ROOM_CLEANUP_TIMEOUT);
-    if (tid.unref) tid.unref();
-
-    this._cleanupTimers.set(roomId, tid);
-  }
-
-  _cancelRoomCleanup(roomId) {
-    const existing = this._cleanupTimers.get(roomId);
-    if (existing) {
-      clearTimeout(existing);
-      this._cleanupTimers.delete(roomId);
-    }
   }
 
   createRoom(roomId, config) {
+    config = config || {};
     if (this.rooms.has(roomId)) return null;
+    if (this.rooms.size >= CONSTANTS.MAX_ROOMS) this._evictIdle();
     if (this.rooms.size >= CONSTANTS.MAX_ROOMS) return null;
 
-    const name = (config.name || 'Room').toString().trim().slice(0, 60) || 'Room';
-    const environment = CONSTANTS.ENVIRONMENTS.includes(config.environment) ? config.environment : 'open-space';
-    const gridSize = Math.min(CONSTANTS.GRID_MAX, Math.max(CONSTANTS.GRID_MIN, parseInt(config.gridSize) || CONSTANTS.GRID_DEFAULT));
-
-    // Generate invite code (improvement #20)
-    const inviteCode = this._generateInviteCode();
-
-    const room = {
-      id: roomId,
-      name,
-      environment,
-      gridSize,
-      creatorSocketId: null,
-      creatorToken: crypto.randomBytes(16).toString('hex'), // secret proof of creator identity
-      participants: new Map(),
-      tables: new Map(),
-      furniture: [],
-      theme: {
-        floorColor1: null,
-        floorColor2: null,
-        bgColor: '#0a0a1a',
-        glowColor: '#7eb8da',
-        mode: 'dark',
-        preset: null,
-      },
-      themePresets: new Map(), // improvement #11: named theme presets
-      activeScreenShare: null,
-      whiteboards: new Map(),
-      votes: new Map(),
-      timers: new Map(),
-      tableNotes: new Map(),
-      raisedHands: new Map(),
-      chatHistory: [], // improvement #18: limited chat history
-      zoneLabels: {}, // noms personnalisés des espaces, clé « x,y »
-      locked: false, // salle verrouillée : on n'entre plus (le créateur passe)
-      closed: false,
-      createdAt: Date.now(),
-      nextTableId: 1,
-      nextWhiteboardId: 1,
-      nextVoteId: 1,
-      nextTimerId: 1,
-      nextJoinOrder: 1, // improvement #23: participant join order
-      password: (typeof config.password === 'string' && config.password.length > 0) ? config.password : null, // improvement #2
-      inviteCode, // improvement #20
-      audioRadius: CONSTANTS.AUDIO_RADIUS, // improvement #24: configurable audio radius
-      stats: { messagesSent: 0, reactionsCount: 0, timeActive: Date.now() }, // improvement #10
-      format: (typeof config.format === 'string') ? config.format : (config.environment || null),
-    };
-
+    const room = this._blankRoom(roomId);
+    room.name = text(String(config.name || ''), 60) || 'Salle';
+    room.environment = CONSTANTS.ENVIRONMENTS.includes(config.environment) ? config.environment : 'open-space';
+    room.gridSize = clamp(parseInt(config.gridSize) || CONSTANTS.GRID_DEFAULT, CONSTANTS.GRID_MIN, CONSTANTS.GRID_MAX);
+    room.password = typeof config.password === 'string' && config.password ? config.password.slice(0, 100) : null;
     this.rooms.set(roomId, room);
     this._persist(roomId);
     return room;
   }
 
   getRoom(roomId) {
-    let room = this.rooms.get(roomId);
-    if (room) return room;
-    // Lazy-load an evicted room from its durable snapshot (e.g. a returning user).
-    if (this.persistence.enabled && typeof roomId === 'string') {
-      const snap = this._readSnapshot(roomId);
-      if (snap) {
-        room = this._hydrate(snap);
-        if (room) { this.rooms.set(roomId, room); return room; }
-      }
-    }
-    return null;
+    const live = this.rooms.get(roomId);
+    if (live) return live;
+    if (!this.persistence.enabled || typeof roomId !== 'string') return null;
+    const room = this._hydrate(this.persistence.load(roomId));
+    if (room) this.rooms.set(roomId, room);
+    return room;
   }
 
-  _readSnapshot(roomId) {
-    try {
-      const fs = require('fs');
-      const file = this.persistence._file(roomId);
-      if (!fs.existsSync(file)) return null;
-      return JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch (e) {
-      return null;
+  _snapshot(room) {
+    this._rememberAll(room);
+    return {
+      v: SNAPSHOT_VERSION,
+      id: room.id, name: room.name, environment: room.environment, gridSize: room.gridSize,
+      creatorToken: room.creatorToken, creatorClaimed: room.creatorClaimed,
+      inviteCode: room.inviteCode, password: room.password, closed: room.closed, locked: room.locked,
+      theme: room.theme, themePresets: [...room.themePresets],
+      furniture: room.furniture, furnished: room.furnished, customized: room.customized,
+      whiteboards: [...room.whiteboards.values()].map((wb) => ({
+        id: wb.id, title: wb.title || null, template: wb.template || null,
+        strokes: wb.strokes, texts: wb.texts, postits: wb.postits,
+      })),
+      tableNotes: [...room.tableNotes],
+      members: [...room.members],
+      chatHistory: room.chatHistory.slice(-200),
+      audioRadius: room.audioRadius, stats: room.stats, createdAt: room.createdAt,
+      nextWhiteboardId: room.nextWhiteboardId, nextVoteId: room.nextVoteId,
+      nextTimerId: room.nextTimerId, nextJoinOrder: room.nextJoinOrder,
+      savedAt: Date.now(),
+    };
+  }
+
+  _hydrate(snap) {
+    if (!snap || !snap.id) return null;
+    const room = this._blankRoom(snap.id);
+    for (const k of ['name', 'environment', 'gridSize', 'creatorToken', 'inviteCode', 'password', 'theme', 'audioRadius',
+      'stats', 'createdAt', 'nextWhiteboardId', 'nextVoteId', 'nextTimerId', 'nextJoinOrder']) {
+      if (snap[k] !== undefined && snap[k] !== null) room[k] = snap[k];
+    }
+    room.closed = !!snap.closed;
+    room.locked = !!snap.locked;
+    room.creatorClaimed = snap.creatorClaimed !== false;
+    room.furnished = !!snap.furnished;
+    room.customized = !!snap.customized;
+    room.furniture = Array.isArray(snap.furniture) ? snap.furniture : [];
+    room.themePresets = new Map(snap.themePresets || []);
+    room.tableNotes = new Map(snap.tableNotes || []);
+    room.members = new Map(snap.members || []);
+    room.chatHistory = Array.isArray(snap.chatHistory) ? snap.chatHistory : [];
+    for (const wb of snap.whiteboards || []) {
+      const b = this._blankBoard(wb.id);
+      b.title = wb.title || null;
+      b.template = wb.template || null;
+      // Les anciens traits n'avaient pas d'identifiant : sans lui, ni gomme ni annulation.
+      b.strokes = (wb.strokes || []).map((s, i) => (s.id ? s : Object.assign({ id: 'old_s' + i }, s)));
+      b.texts = (wb.texts || []).map((s, i) => (s.id ? s : Object.assign({ id: 'old_t' + i }, s)));
+      b.postits = wb.postits || [];
+      room.whiteboards.set(b.id, b);
+    }
+    if (!(snap.v >= SNAPSHOT_VERSION)) this._migrate(room, snap);
+    return room;
+  }
+
+  // Salles d'avant la version 3 : tables et sous-salles étaient des objets à
+  // part. Tout devient du mobilier, rien n'est perdu.
+  _migrate(room, snap) {
+    const gs = room.gridSize, labels = snap.zoneLabels || {};
+    room.furniture = room.furniture.filter((f) => Object.hasOwn(Environments.furnitureTypes, String(f.type)) && typeof f.x === 'number' && typeof f.y === 'number');
+    for (const f of room.furniture) {
+      if (f.type === 'postItBoard' || f.type === 'partition') f.rotation = ((f.rotation || 0) + 90) % 360;
+      const label = labels[Math.floor(f.x) + ',' + Math.floor(f.y)];
+      if (label && !f.label) f.label = label;
+    }
+    if (room.furniture.length) room.customized = true;
+    for (const t of snap.tables || []) {
+      room.furniture.push({ id: t.id, type: 'workTable', x: clamp(t.x, 0, gs - 3), y: clamp(t.y, 0, gs - 2), rotation: 0, label: t.name });
+    }
+    for (const s of snap.subRooms || []) {
+      const it = { id: 'furn_' + s.id, type: 'privateRoom', x: s.x, y: s.y, width: Math.max(3, s.width), height: Math.max(3, s.height), rotation: 0, label: s.name };
+      it.x = clamp(it.x, 0, gs - it.width); it.y = clamp(it.y, 0, gs - it.height);
+      if (!Space.overlapsZone(room.furniture, it)) room.furniture.push(it);
     }
   }
+
+  // Pose l'aménagement de départ. Le serveur connaît alors chaque meuble : on
+  // peut donc tout déplacer, supprimer et retrouver.
+  furnish(room) {
+    if (room.furnished) return room;
+    this._applyPreset(room);
+    // Anciens tableaux « wb_whiteboard_12 » : rattachés, dans l'ordre, aux
+    // tableaux du nouveau plan.
+    for (const type of ['whiteboard', 'postItBoard']) {
+      const old = [...room.whiteboards.keys()].map((id) => ({ id, m: new RegExp('^wb_' + type + '_(\\d+)$').exec(id) }))
+        .filter((o) => o.m).sort((a, b) => a.m[1] - b.m[1]).map((o) => o.id);
+      for (const f of room.furniture) if (f.type === type && !f.boardId && old.length) f.boardId = old.shift();
+    }
+    room.furnished = true;
+    this._persist(room.id);
+    return room;
+  }
+
+  // Remplace le mobilier de départ, garde ce que l'équipe a ajouté.
+  _applyPreset(room) {
+    const isPreset = (f) => String(f.id).startsWith('furn_init_');
+    const kept = room.furniture.filter((f) => !isPreset(f));
+    // Le contenu des tableaux suit : même type, même ordre.
+    const boards = {};
+    for (const f of room.furniture) {
+      if (!isPreset(f)) continue;
+      const id = boardIdOf(f), wb = id && room.whiteboards.get(id);
+      if (wb && (wb.strokes.length || wb.texts.length || wb.postits.length)) (boards[f.type] = boards[f.type] || []).push(id);
+    }
+    const out = kept.slice();
+    for (const f of Space.layout(room.environment, room.gridSize)) {
+      if (Space.overlapsZone(out, f)) continue;
+      if (kept.length && this._collides(kept, f, room.gridSize)) continue;
+      if (boards[f.type] && boards[f.type].length) f.boardId = boards[f.type].shift();
+      out.push(f);
+    }
+    // Préréglages d'abord : l'ordre d'affichage reste naturel.
+    room.furniture = out.filter(isPreset).concat(kept);
+    this._furnitureChanged(room);
+  }
+
+  _collides(list, item, gs) {
+    const mine = Space.solids(item, gs);
+    return list.some((o) => Space.solids(o, gs).some((q) => mine.some((p) => p[0] < q[2] - 0.05 && p[2] > q[0] + 0.05 && p[1] < q[3] - 0.05 && p[3] > q[1] + 0.05)));
+  }
+
+  _furnitureChanged(room) { room._space = null; }
+
+  spaceOf(room) {
+    if (!room._space) room._space = Space.build(room.furniture, room.gridSize);
+    return room._space;
+  }
+
+  _persist(roomId) {
+    if (!this.persistence.enabled) return;
+    this.persistence.save(roomId, () => { const r = this.rooms.get(roomId); return r ? this._snapshot(r) : null; });
+  }
+
+  _autosave() { for (const [id, room] of this.rooms) if (room.participants.size) this._persist(id); }
+
+  flush() {
+    if (!this.persistence.enabled) return;
+    for (const [id, room] of this.rooms) this.persistence.writeNow(id, () => this._snapshot(room));
+    this.persistence.flushAll();
+  }
+
+  setDestroyHook(fn) { this._onDestroy = typeof fn === 'function' ? fn : null; }
+
+  _drop(roomId) {
+    const room = this.rooms.get(roomId);
+    this._cancelRoomCleanup(roomId);
+    if (room && this._onDestroy) { try { this._onDestroy(room); } catch (e) { /* un crochet ne bloque jamais le ménage */ } }
+    return room;
+  }
+
+  // Sort une salle vide de la mémoire. Son fichier reste : le lien marche encore des semaines après.
+  _evictRoom(roomId) {
+    const room = this._drop(roomId);
+    if (room && this.persistence.enabled) this.persistence.writeNow(roomId, () => this._snapshot(room));
+    this.rooms.delete(roomId);
+  }
+
+  _evictIdle() { for (const [id, room] of this.rooms) if (!room.participants.size && this.persistence.enabled) this._evictRoom(id); }
+
+  // Supprime pour de bon, disque compris.
+  _destroyRoom(roomId) {
+    this._drop(roomId);
+    this.rooms.delete(roomId);
+    this.persistence.remove(roomId);
+  }
+
+  _scheduleRoomCleanup(roomId) {
+    this._cancelRoomCleanup(roomId);
+    const t = setTimeout(() => {
+      this._cleanupTimers.delete(roomId);
+      const r = this.rooms.get(roomId);
+      if (r && !r.participants.size) this._evictRoom(roomId);
+    }, CONSTANTS.EMPTY_ROOM_CLEANUP_TIMEOUT);
+    if (t.unref) t.unref();
+    this._cleanupTimers.set(roomId, t);
+  }
+
+  _cancelRoomCleanup(roomId) { clearTimeout(this._cleanupTimers.get(roomId)); this._cleanupTimers.delete(roomId); }
+
+  _sweep() {
+    const now = Date.now();
+    for (const [roomId, room] of this.rooms) {
+      for (const [sid, p] of room.participants) {
+        if (p.disconnected && now - p.disconnectedAt > CONSTANTS.DISCONNECTED_CLEANUP_TIMEOUT * 2) this.leaveRoom(roomId, sid);
+      }
+      for (const [cid, until] of room.kicked) if (until < now) room.kicked.delete(cid);
+      if (!room.participants.size && now - room.lastActive > CONSTANTS.EMPTY_ROOM_CLEANUP_TIMEOUT) this._evictRoom(roomId);
+    }
+  }
+
+  /* ================= Entrer, sortir ================= */
 
   joinRoom(roomId, socketId, data) {
-    const room = this.rooms.get(roomId);
+    data = data || {};
+    const room = this.getRoom(roomId);
     if (!room) return { error: 'room_not_found' };
-    if (room.closed) return { error: 'room_closed' };
-    if (room.locked && !(data.creatorToken && data.creatorToken === room.creatorToken)) {
-      return { error: 'room_locked' };
-    }
-    // Improvement #2: password protection
-    if (room.password && !data.isCreator) {
-      if (!data.password || data.password !== room.password) {
-        return { error: 'invalid_password' };
-      }
-    }
-    if (room.participants.size >= CONSTANTS.MAX_PARTICIPANTS) return { error: 'room_full' };
 
+    const clientId = typeof data.clientId === 'string' && /^[\w-]{8,64}$/.test(data.clientId) ? data.clientId : null;
+    const known = clientId ? room.members.get(clientId) : null;
+    // Seul le jeton secret prouve qu'on est le créateur. Le drapeau isCreator
+    // n'a de valeur qu'une fois, juste après la création.
+    const hasToken = safeEqual(data.creatorToken, room.creatorToken);
+    const isCreator = hasToken || !!(data.isCreator && !room.creatorClaimed);
+
+    if (room.closed) {
+      if (!hasToken) return { error: 'room_closed' };
+      if (!data.reopen) return { error: 'room_closed', canReopen: true };
+      room.closed = false;
+    }
+    if (!isCreator) {
+      if (clientId && room.kicked.get(clientId) > Date.now()) return { error: 'kicked' };
+      const justLeft = known && Date.now() - (known.seen || 0) < 5 * 60000;
+      if (room.locked && !justLeft && !(known && known.isAdmin)) return { error: 'room_locked' };
+      if (room.password && !(typeof data.password === 'string' && data.password === room.password)) return { error: 'invalid_password' };
+    }
+
+    // Même personne, nouvelle connexion : elle remplace l'ancienne, sans fantôme.
+    let previous = null;
+    for (const [sid, p] of room.participants) {
+      if (sid === socketId || (clientId && p.clientId === clientId) || (isCreator && room.creatorSocketId === sid)) { previous = p; break; }
+    }
+    if (!previous && room.participants.size >= CONSTANTS.MAX_PARTICIPANTS) return { error: 'room_full' };
+    if (previous) { this._remember(room, previous); this.leaveRoom(roomId, previous.socketId); }
     this._cancelRoomCleanup(roomId);
 
-    const pseudo = (data.pseudo || '').toString().trim().slice(0, 30) || 'Anonyme';
-    let isCreator = !!(data.isCreator && !room.creatorSocketId);
-
-    // Creator reconnection: only the holder of the secret creatorToken can reclaim
-    // the creator slot. Pseudo matching alone is NOT trusted (anyone can copy a pseudo).
-    if (!isCreator && data.creatorToken && safeEqual(data.creatorToken, room.creatorToken)) {
-      // Le jeton EST la preuve d'identité : il reprend toujours le rôle de
-      // créateur. Si l'ancienne connexion traîne encore (rechargement de
-      // page, autre onglet), c'est la même personne — on retire l'ancienne
-      // entrée pour que la plus récente porte le rôle.
-      if (room.creatorSocketId && room.creatorSocketId !== socketId) {
-        room.participants.delete(room.creatorSocketId);
-      }
-      room.creatorSocketId = socketId;
-      isCreator = true;
-    }
-
-    const defaultColors = CONSTANTS.DEFAULT_COLORS;
-    let colors = defaultColors;
-    if (data.colors && typeof data.colors === 'object') {
-      colors = {};
-      for (const key of ['skin', 'hair', 'shirt', 'pants', 'shoes']) {
-        const val = data.colors[key];
-        colors[key] = (typeof val === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(val)) ? val : defaultColors[key];
-      }
-    }
-
-    const accessory = (typeof data.accessory === 'string' && data.accessory.length <= 30) ? data.accessory : 'none';
-
+    const mem = (clientId && room.members.get(clientId)) || (previous && { x: previous.x, y: previous.y }) || null;
     const gs = room.gridSize;
-    const x = (typeof data.x === 'number' && isFinite(data.x)) ? Math.max(0, Math.min(gs - 0.5, data.x)) : Math.floor(gs / 2);
-    const y = (typeof data.y === 'number' && isFinite(data.y)) ? Math.max(0, Math.min(gs - 0.5, data.y)) : Math.floor(gs / 2);
-
+    const colors = cleanColors(data.colors, CONSTANTS.DEFAULT_COLORS);
     const participant = {
-      socketId,
-      pseudo,
+      socketId, clientId,
+      pseudo: text(String(data.pseudo || ''), 30) || 'Anonyme',
       colors,
-      accessory,
-      x,
-      y,
-      direction: { dx: 0, dy: 1 },
-      isWalking: false,
-      walkPhase: 0,
+      accessory: typeof data.accessory === 'string' && data.accessory.length <= 30 ? data.accessory : 'none',
+      hairStyle: HAIR_STYLES.includes(data.hairStyle) ? data.hairStyle : 'court',
+      x: clamp(num(mem && mem.x, num(data.x, Math.floor(gs / 2))), 0, gs - 0.5),
+      y: clamp(num(mem && mem.y, num(data.y, Math.floor(gs / 2))), 0, gs - 0.5),
+      direction: { dx: 0, dy: 1 }, isWalking: false, pose: 'stand',
       role: isCreator ? 'creator' : 'participant',
-      isAdmin: isCreator,
-      isMuted: false,
-      isSpeaking: false,
-      tableId: null,
-      handRaised: false,
-      joinedAt: Date.now(),
-      lastSeen: Date.now(),
-      lastAction: Date.now(), // improvement #9: activity tracking
-      joinOrder: room.nextJoinOrder++, // improvement #23: join order
+      isAdmin: isCreator || !!(mem && mem.isAdmin),
+      isMuted: !!(mem && mem.muteLocked) || !!data.isMuted,
+      muteLocked: !!(mem && mem.muteLocked) && !isCreator,
+      status: (mem && mem.status) || null,
+      videoMode: !!data.videoMode,
+      handRaised: false, broadcasting: false,
+      joinedAt: Date.now(), lastSeen: Date.now(), lastAction: Date.now(),
+      joinOrder: room.nextJoinOrder++,
       disconnected: false,
-      videoMode: !!data.videoMode, // camera bubble vs avatar character
     };
-
-    if (isCreator) room.creatorSocketId = socketId;
+    if (isCreator) { room.creatorSocketId = socketId; room.creatorClaimed = true; }
     room.participants.set(socketId, participant);
+    room.lastActive = Date.now();
+    this._persist(roomId);
 
     return {
       participant,
+      returning: !!known,
+      replaced: previous && previous.socketId !== socketId ? previous.socketId : null,
       room: this.getRoomInfo(roomId),
       participants: this.getParticipantsList(roomId),
-      tables: this.getTablesList(roomId),
       theme: room.theme,
-      chat: room.chatHistory.slice(-50),
-      zoneLabels: room.zoneLabels || {},
-      // Only the creator receives the token; it proves identity on reconnection.
+      chat: room.chatHistory.slice(-60),
       creatorToken: isCreator ? room.creatorToken : undefined,
     };
   }
 
+  // Ce qui survit à un départ : place, droits, statut.
+  _remember(room, p) {
+    if (!p.clientId) return;
+    room.members.delete(p.clientId); // réinsertion en fin : les plus anciens sortent d'abord
+    room.members.set(p.clientId, {
+      pseudo: p.pseudo, x: p.x, y: p.y, isAdmin: p.isAdmin, muteLocked: p.muteLocked, status: p.status, seen: Date.now(),
+    });
+    if (room.members.size > 400) {
+      for (const [cid, m] of room.members) if (!m.isAdmin) { room.members.delete(cid); break; }
+    }
+  }
+
+  _rememberAll(room) { for (const p of room.participants.values()) this._remember(room, p); }
+
   leaveRoom(roomId, socketId) {
     const room = this.rooms.get(roomId);
-    if (!room) return null;
-    const participant = room.participants.get(socketId);
-    if (!participant) return null;
-
-    if (participant.tableId) {
-      const table = room.tables.get(participant.tableId);
-      if (table) table.participants.delete(socketId);
-    }
-
+    const p = room && room.participants.get(socketId);
+    if (!p) return null;
+    this._remember(room, p);
     room.raisedHands.delete(socketId);
-
-    if (room.activeScreenShare && room.activeScreenShare.socketId === socketId) {
-      room.activeScreenShare = null;
-    }
-
-    // Clean up whiteboard active users
-    for (const [, wb] of room.whiteboards) {
-      wb.activeUsers.delete(socketId);
-    }
-
-    // Clean up collab spaces
-    if (room.collabSpaces) {
-      for (const [, space] of room.collabSpaces) {
-        space.users.delete(socketId);
-        space.screens.delete(socketId);
-      }
-    }
-
-    // Clean up sub-rooms
-    if (room.subRooms) {
-      for (const [, sr] of room.subRooms) {
-        sr.participants.delete(socketId);
-      }
-    }
-
+    room.shares.delete(socketId);
+    for (const wb of room.whiteboards.values()) wb.activeUsers.delete(socketId);
+    if (room.creatorSocketId === socketId) room.creatorSocketId = null;
     room.participants.delete(socketId);
-
-    if (room.participants.size === 0) {
-      this._scheduleRoomCleanup(roomId);
-    }
-
-    return participant;
+    room.lastActive = Date.now();
+    if (!room.participants.size) { this._persist(roomId); this._scheduleRoomCleanup(roomId); }
+    return p;
   }
 
   markDisconnected(roomId, socketId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    const p = room.participants.get(socketId);
+    const p = this._person(roomId, socketId);
     if (!p) return null;
     p.disconnected = true;
     p.disconnectedAt = Date.now();
+    p.isWalking = false;
+    p.broadcasting = false;
+    this.rooms.get(roomId).shares.delete(socketId);
+    for (const wb of this.rooms.get(roomId).whiteboards.values()) wb.activeUsers.delete(socketId);
     return p;
   }
 
-  markReconnected(roomId, socketId) {
+  _person(roomId, socketId) {
     const room = this.rooms.get(roomId);
-    if (!room) return null;
+    return (room && room.participants.get(socketId)) || null;
+  }
+
+  // Vérifie salle + droits d'un coup. Rend { room } ou { error }.
+  _admin(roomId, socketId) {
+    const room = this.rooms.get(roomId);
+    if (!room) return { error: 'room_not_found' };
     const p = room.participants.get(socketId);
-    if (!p) return null;
-    p.disconnected = false;
-    p.disconnectedAt = null;
-    p.lastSeen = Date.now();
-    return p;
+    if (!p || !p.isAdmin) return { error: 'not_admin' };
+    return { room, p };
   }
 
   updatePosition(roomId, socketId, data) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    const p = room.participants.get(socketId);
+    const p = this._person(roomId, socketId);
     if (!p) return null;
-
-    const gs = room.gridSize || 100;
-    if (typeof data.x === 'number' && isFinite(data.x)) {
-      p.x = Math.max(0, Math.min(gs - 0.5, data.x));
-    }
-    if (typeof data.y === 'number' && isFinite(data.y)) {
-      p.y = Math.max(0, Math.min(gs - 0.5, data.y));
-    }
-
+    const gs = this.rooms.get(roomId).gridSize;
+    p.x = clamp(num(data.x, p.x), 0, gs - 0.5);
+    p.y = clamp(num(data.y, p.y), 0, gs - 0.5);
     if (data.direction && typeof data.direction === 'object') {
-      const dx = Number(data.direction.dx);
-      const dy = Number(data.direction.dy);
-      if (isFinite(dx) && isFinite(dy)) {
-        p.direction = { dx: Math.max(-1, Math.min(1, dx)), dy: Math.max(-1, Math.min(1, dy)) };
-      }
+      const dx = Number(data.direction.dx), dy = Number(data.direction.dy);
+      if (isFinite(dx) && isFinite(dy)) p.direction = { dx: clamp(dx, -1, 1), dy: clamp(dy, -1, 1) };
     }
-
     p.isWalking = !!data.isWalking;
-    p.walkPhase = (typeof data.walkPhase === 'number' && isFinite(data.walkPhase)) ? data.walkPhase : 0;
-    p.lastSeen = Date.now();
-    p.lastAction = Date.now(); // improvement #9
-
-    const tableResult = this.updateTableAssociation(roomId, socketId);
-    return tableResult;
+    p.pose = POSES.includes(data.pose) ? data.pose : 'stand';
+    p.lastSeen = p.lastAction = Date.now();
+    return p;
   }
 
+  // Place d'arrivée : près du centre, hors des espaces et de l'estrade, sans
+  // tomber sur quelqu'un.
+  findSpawnPosition(roomId) {
+    const room = this.getRoom(roomId);
+    if (!room) return { x: 10, y: 10 };
+    const gs = room.gridSize, s = this.spaceOf(room), c = gs / 2;
+    const taken = [...room.participants.values()];
+    const ok = (x, y, strict) => s.isFree(x, y) && (!strict || (!s.zoneAt(x, y) && !s.stageAt(x, y))) &&
+      taken.every((p) => Math.hypot(p.x - x, p.y - y) >= 0.8);
+    for (const strict of [true, false]) {
+      for (let r = 0; r < gs * 0.75; r += 0.9) {
+        const n = Math.max(1, Math.floor((2 * Math.PI * r) / 0.9));
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + Math.PI / 2, x = c + Math.cos(a) * r, y = c + Math.sin(a) * r;
+          if (x > 0.5 && y > 0.5 && x < gs - 0.5 && y < gs - 0.5 && ok(x, y, strict)) return { x, y };
+        }
+      }
+    }
+    return s.nearestFree(c, c) || { x: c, y: c };
+  }
+
+  // Tout le monde qui entend cette personne, elle comprise.
+  audienceOf(roomId, socketId) {
+    const room = this.rooms.get(roomId), me = room && room.participants.get(socketId);
+    if (!me) return [];
+    const s = this.spaceOf(room);
+    const people = [...room.participants].map(([id, p]) => ({ id, x: p.x, y: p.y, zone: s.zoneAt(p.x, p.y), stage: s.stageAt(p.x, p.y), broadcasting: p.broadcasting }));
+    const groups = Space.clusters(people, room.audioRadius), speaker = people.find((p) => p.id === socketId), mine = groups.get(socketId);
+    return people.filter((p) => p === speaker || Space.hearing(p, speaker, room.audioRadius, false, mine !== undefined && groups.get(p.id) === mine)).map((p) => p.id);
+  }
+
+  /* ================= Vues ================= */
+
   getRoomInfo(roomId) {
-    // getRoom (et non rooms.get) : recharge une salle évincée depuis le
-    // disque — sinon l'API répond « introuvable » pour une salle qui
-    // existe, pendant que le join socket, lui, la fait revivre.
     const room = this.getRoom(roomId);
     if (!room) return null;
     return {
-      id: room.id,
-      name: room.name,
-      environment: room.environment,
-      gridSize: room.gridSize,
-      participantCount: room.participants.size,
+      id: room.id, name: room.name, environment: room.environment, gridSize: room.gridSize,
+      participantCount: [...room.participants.values()].filter((p) => !p.disconnected).length,
       maxParticipants: CONSTANTS.MAX_PARTICIPANTS,
-      createdAt: room.createdAt, // improvement #25
-      hasPassword: !!room.password, // improvement #2
-      inviteCode: room.inviteCode, // improvement #20
-      audioRadius: room.audioRadius, // improvement #24
+      closed: room.closed, locked: room.locked, hasPassword: !!room.password,
+      inviteCode: room.inviteCode, createdAt: room.createdAt, audioRadius: room.audioRadius,
+      theme: room.theme && room.theme.preset,
     };
   }
 
-  // Ops overview for the /insuffle-read dashboard: every in-memory room with
-  // its live participants and how long each has been connected.
-  getAllSessions() {
-    const now = Date.now();
-    const sessions = [];
-    for (const [roomId, room] of this.rooms) {
-      const participants = [];
-      for (const [, p] of room.participants) {
-        participants.push({
-          pseudo: p.pseudo,
-          role: p.role,
-          isAdmin: !!p.isAdmin,
-          disconnected: !!p.disconnected,
-          videoMode: !!p.videoMode,
-          joinedAt: p.joinedAt,
-          connectedForMs: p.joinedAt ? (now - p.joinedAt) : 0,
-        });
-      }
-      sessions.push({
-        id: roomId,
-        name: room.name,
-        environment: room.environment,
-        createdAt: room.createdAt,
-        ageMs: room.createdAt ? (now - room.createdAt) : 0,
-        participantCount: room.participants.size,
-        activeCount: participants.filter((p) => !p.disconnected).length,
-        hasScreenShare: !!room.activeScreenShare,
-        participants: participants.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0)),
-      });
-    }
-    // Busiest / newest first
-    sessions.sort((a, b) => b.participantCount - a.participantCount || b.createdAt - a.createdAt);
-    return sessions;
+  // Ce que les autres voient d'une personne. Une seule liste de champs, pour
+  // que rien ne se perde entre l'arrivée, la liste et le retour.
+  publicParticipant(p) {
+    return {
+      socketId: p.socketId, pseudo: p.pseudo, colors: p.colors, accessory: p.accessory, hairStyle: p.hairStyle,
+      x: p.x, y: p.y, direction: p.direction, isWalking: p.isWalking, pose: p.pose,
+      role: p.role, isAdmin: p.isAdmin, isMuted: p.isMuted, muteLocked: p.muteLocked, status: p.status,
+      handRaised: p.handRaised, videoMode: p.videoMode, broadcasting: p.broadcasting,
+      disconnected: p.disconnected, joinOrder: p.joinOrder, joinedAt: p.joinedAt, lastAction: p.lastAction,
+    };
   }
 
   getParticipantsList(roomId) {
     const room = this.rooms.get(roomId);
-    if (!room) return [];
-    const list = [];
-    for (const [sid, p] of room.participants) {
-      list.push({
-        socketId: sid,
-        pseudo: p.pseudo,
-        colors: p.colors,
-        accessory: p.accessory || 'none',
-        x: p.x,
-        y: p.y,
-        direction: p.direction,
-        isWalking: p.isWalking,
-        walkPhase: p.walkPhase,
-        role: p.role,
-        isAdmin: p.isAdmin,
-        status: p.status || null,
-        isMuted: p.isMuted,
-        tableId: p.tableId,
-        handRaised: p.handRaised,
-        disconnected: p.disconnected,
-        videoMode: !!p.videoMode,
-        joinOrder: p.joinOrder, // improvement #23
-        lastAction: p.lastAction, // improvement #9
-      });
-    }
-    return list;
+    return room ? [...room.participants.values()].map((p) => this.publicParticipant(p)) : [];
   }
 
-  findSpawnPosition(roomId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { x: 10, y: 10 };
-    const center = Math.floor(room.gridSize / 2);
-    const occupied = new Set();
-    for (const [, p] of room.participants) {
-      occupied.add(`${Math.floor(p.x)},${Math.floor(p.y)}`);
-    }
-    const maxRadius = Math.min(room.gridSize, 20);
-    for (let radius = 0; radius < maxRadius; radius++) {
-      for (let dx = -radius; dx <= radius; dx++) {
-        for (let dy = -radius; dy <= radius; dy++) {
-          if (Math.abs(dx) !== radius && Math.abs(dy) !== radius) continue;
-          const x = center + dx;
-          const y = center + dy;
-          if (x >= 1 && x < room.gridSize - 1 && y >= 1 && y < room.gridSize - 1) {
-            if (!occupied.has(`${x},${y}`) && !Environments.isSolidAt(room.environment, room.gridSize, x, y)) {
-              return { x: x + 0.5, y: y + 0.5 };
-            }
-          }
-        }
-      }
-    }
-    return { x: center + 0.5, y: center + 0.5 };
+  getAllSessions() {
+    const now = Date.now();
+    return [...this.rooms.values()].map((room) => {
+      const participants = [...room.participants.values()].map((p) => ({
+        pseudo: p.pseudo, role: p.role, isAdmin: p.isAdmin, disconnected: p.disconnected, videoMode: p.videoMode,
+        joinedAt: p.joinedAt, connectedForMs: now - p.joinedAt,
+      })).sort((a, b) => a.joinedAt - b.joinedAt);
+      return {
+        id: room.id, name: room.name, environment: room.environment, createdAt: room.createdAt, ageMs: now - room.createdAt,
+        participantCount: participants.length, activeCount: participants.filter((p) => !p.disconnected).length,
+        hasScreenShare: room.shares.size > 0, participants,
+      };
+    }).sort((a, b) => b.participantCount - a.participantCount || b.createdAt - a.createdAt);
   }
 
-  // ===== ADMIN =====
+  /* ================= Droits et gestion de salle ================= */
 
   promoteAdmin(roomId, requesterId, targetId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error: this.rooms.has(roomId) && !this._person(roomId, requesterId) ? 'participant_not_found' : error };
     const target = room.participants.get(targetId);
-    if (!requester || !target) return { error: 'participant_not_found' };
-    if (!requester.isAdmin) return { error: 'not_admin' };
+    if (!target) return { error: 'participant_not_found' };
     if (target.isAdmin) return { error: 'already_admin' };
     target.isAdmin = true;
+    this._persist(roomId);
     return { success: true, pseudo: target.pseudo };
   }
 
   demoteAdmin(roomId, requesterId, targetId) {
     const room = this.rooms.get(roomId);
     if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    const target = room.participants.get(targetId);
+    const requester = room.participants.get(requesterId), target = room.participants.get(targetId);
     if (!requester || !target) return { error: 'participant_not_found' };
     if (requester.role !== 'creator') return { error: 'not_creator' };
     if (target.role === 'creator') return { error: 'cannot_demote_creator' };
     target.isAdmin = false;
+    this._persist(roomId);
     return { success: true, pseudo: target.pseudo };
   }
 
   kickParticipant(roomId, requesterId, targetId, reason) {
     const room = this.rooms.get(roomId);
     if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    const target = room.participants.get(targetId);
+    const requester = room.participants.get(requesterId), target = room.participants.get(targetId);
     if (!requester || !target) return { error: 'participant_not_found' };
     if (!requester.isAdmin) return { error: 'not_admin' };
     if (target.role === 'creator') return { error: 'cannot_kick_creator' };
     if (requesterId === targetId) return { error: 'cannot_kick_self' };
-    // Improvement #3: custom kick reason
-    const kickReason = (typeof reason === 'string' && reason.length > 0) ? reason.slice(0, 200) : 'Exclu par un administrateur';
-    return { success: true, participant: target, reason: kickReason };
+    if (target.clientId) room.kicked.set(target.clientId, Date.now() + 10 * 60000);
+    return { success: true, participant: target, reason: text(reason, 200) || 'Un animateur vous a sorti de la salle' };
   }
 
   closeRoom(roomId, socketId) {
@@ -704,889 +547,576 @@ class RoomManager {
     if (!room) return { error: 'room_not_found' };
     if (room.creatorSocketId !== socketId) return { error: 'not_creator' };
     room.closed = true;
+    this._persist(roomId);
     return { success: true };
   }
 
-  // ===== TABLES =====
-
-  createTable(roomId, requesterId, tableData) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    if (room.tables.size >= CONSTANTS.MAX_TABLES_PER_ROOM) return { error: 'too_many_tables' };
-
-    const gs = room.gridSize;
-    const tableId = `table_${room.nextTableId++}`;
-    const table = {
-      id: tableId,
-      name: (tableData.name || `Table ${room.nextTableId - 1}`).toString().slice(0, 50),
-      x: Math.max(0, Math.min(gs - 1, Number(tableData.x) || 0)),
-      y: Math.max(0, Math.min(gs - 1, Number(tableData.y) || 0)),
-      width: Math.max(1, Math.min(10, parseInt(tableData.width) || 3)),
-      height: Math.max(1, Math.min(10, parseInt(tableData.height) || 3)),
-      radius: Math.max(1, Math.min(15, Number(tableData.radius) || 3)),
-      participants: new Set(),
-      screenShare: null,
-    };
-    room.tables.set(tableId, table);
-    room.tableNotes.set(tableId, { content: '', lastUpdated: Date.now() });
-    return { success: true, table: this.serializeTable(table) };
-  }
-
-  renameTable(roomId, requesterId, tableId, newName) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    const table = room.tables.get(tableId);
-    if (!table) return { error: 'table_not_found' };
-    if (typeof newName !== 'string') return { error: 'invalid_name' };
-    table.name = newName.toString().trim().slice(0, 50);
-    return { success: true };
-  }
-
-  deleteTable(roomId, requesterId, tableId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    const table = room.tables.get(tableId);
-    if (!table) return { error: 'table_not_found' };
-
-    for (const sid of table.participants) {
-      const p = room.participants.get(sid);
-      if (p) p.tableId = null;
+  updateRoomSettings(roomId, requesterId, patch) {
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error };
+    const out = {};
+    if (patch.name !== undefined) {
+      const name = text(patch.name, 60);
+      if (!name) return { error: 'invalid_name' };
+      out.name = room.name = name;
     }
-    room.tables.delete(tableId);
-    room.tableNotes.delete(tableId);
-    return { success: true, affectedParticipants: [...table.participants] };
-  }
-
-  moveTable(roomId, requesterId, tableId, newX, newY) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    const table = room.tables.get(tableId);
-    if (!table) return { error: 'table_not_found' };
-    const gs = room.gridSize;
-    table.x = Math.max(0, Math.min(gs - 1, Number(newX) || 0));
-    table.y = Math.max(0, Math.min(gs - 1, Number(newY) || 0));
-    return { success: true };
-  }
-
-  updateTableAssociation(roomId, socketId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return;
-    const p = room.participants.get(socketId);
-    if (!p) return;
-
-    let closestTable = null;
-    let closestDist = Infinity;
-
-    for (const [, table] of room.tables) {
-      const cx = table.x + table.width / 2;
-      const cy = table.y + table.height / 2;
-      const dist = Math.sqrt((p.x - cx) ** 2 + (p.y - cy) ** 2);
-      if (dist < table.radius && dist < closestDist) {
-        closestDist = dist;
-        closestTable = table;
-      }
+    if (patch.locked !== undefined) out.locked = room.locked = !!patch.locked;
+    if (patch.password !== undefined) {
+      room.password = typeof patch.password === 'string' && patch.password ? patch.password.slice(0, 100) : null;
+      out.hasPassword = !!room.password;
     }
-
-    const newTableId = closestTable ? closestTable.id : null;
-
-    if (newTableId !== p.tableId) {
-      const oldTableId = p.tableId;
-      if (p.tableId) {
-        const oldTable = room.tables.get(p.tableId);
-        if (oldTable) oldTable.participants.delete(socketId);
-      }
-      if (closestTable) {
-        closestTable.participants.add(socketId);
-      }
-      p.tableId = newTableId;
-      return { changed: true, oldTableId, newTableId, socketId };
+    if (patch.audioRadius !== undefined) {
+      out.audioRadius = room.audioRadius = clamp(num(patch.audioRadius, CONSTANTS.AUDIO_RADIUS), CONSTANTS.AUDIO_RADIUS_MIN, CONSTANTS.AUDIO_RADIUS_MAX);
     }
-    return { changed: false };
+    this._persist(roomId);
+    return { success: true, settings: out };
   }
 
-  getTablesList(roomId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return [];
-    const list = [];
-    for (const [, table] of room.tables) {
-      list.push(this.serializeTable(table));
+  updateTheme(roomId, requesterId, data) {
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error };
+    for (const key of ['floorColor1', 'floorColor2', 'bgColor', 'glowColor', 'mode', 'preset']) {
+      const v = data[key];
+      if (v !== undefined && (v === null || (typeof v === 'string' && v.length <= 60))) room.theme[key] = v;
     }
-    return list;
-  }
-
-  serializeTable(table) {
-    return {
-      id: table.id,
-      name: table.name,
-      x: table.x,
-      y: table.y,
-      width: table.width,
-      height: table.height,
-      radius: table.radius,
-      participantCount: table.participants.size,
-      participants: [...table.participants],
-    };
-  }
-
-  // ===== THEME =====
-
-  updateTheme(roomId, requesterId, themeData) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-
-    const allowedKeys = ['floorColor1', 'floorColor2', 'bgColor', 'glowColor', 'mode', 'preset'];
-    for (const key of allowedKeys) {
-      if (themeData[key] !== undefined) {
-        const val = themeData[key];
-        if (val === null || (typeof val === 'string' && val.length <= 60)) {
-          room.theme[key] = val;
-        }
-      }
-    }
+    this._persist(roomId);
     return { success: true, theme: room.theme };
   }
 
-  // ===== ENVIRONMENT =====
-
-  changeEnvironment(roomId, requesterId, newEnv) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    if (typeof newEnv !== 'string' || newEnv.length > 50) return { error: 'invalid_environment' };
-    room.environment = newEnv;
+  changeEnvironment(roomId, requesterId, env) {
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error };
+    if (!CONSTANTS.ENVIRONMENTS.includes(env)) return { error: 'invalid_environment' };
+    room.environment = env;
+    room.theme.floorColor1 = room.theme.floorColor2 = null;
+    if (room.furnished) this._applyPreset(room);
+    this._unstick(room);
+    this._persist(roomId);
     return { success: true };
   }
 
   resizeGrid(roomId, requesterId, newSize) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-
-    const size = Math.min(CONSTANTS.GRID_MAX, Math.max(CONSTANTS.GRID_MIN, parseInt(newSize) || CONSTANTS.GRID_DEFAULT));
-    const oldSize = room.gridSize;
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error };
+    const size = clamp(parseInt(newSize) || CONSTANTS.GRID_DEFAULT, CONSTANTS.GRID_MIN, CONSTANTS.GRID_MAX), oldSize = room.gridSize;
     room.gridSize = size;
-
-    const repositioned = [];
-    for (const [sid, p] of room.participants) {
-      if (p.x >= size || p.y >= size) {
-        p.x = Math.min(p.x, size - 1);
-        p.y = Math.min(p.y, size - 1);
-        repositioned.push(sid);
+    if (room.furnished) {
+      if (!room.customized) this._applyPreset(room);
+      else {
+        for (const f of room.furniture) {
+          const b = Space.footprint(f);
+          f.x = clamp(f.x, 0, Math.max(0, size - b.w));
+          f.y = clamp(f.y, 0, Math.max(0, size - b.h));
+        }
+        // Deux espaces poussés l'un sur l'autre : le mobilier de départ cède.
+        room.furniture = room.furniture.filter((f) => !(String(f.id).startsWith('furn_init_') && Space.overlapsZone(room.furniture, f)));
       }
     }
+    this._furnitureChanged(room);
+    const repositioned = this._unstick(room);
+    this._persist(roomId);
     return { success: true, newSize: size, oldSize, repositioned };
   }
 
-  // ===== FURNITURE =====
+  // Personne ne reste coincé dans un meuble ou hors les murs.
+  _unstick(room) {
+    const s = this.spaceOf(room), moved = [];
+    for (const [sid, p] of room.participants) {
+      if (s.isFree(p.x, p.y)) continue;
+      const q = s.nearestFree(p.x, p.y);
+      if (q) { p.x = q.x; p.y = q.y; p.pose = 'stand'; moved.push(sid); }
+    }
+    return moved;
+  }
 
-  addFurniture(roomId, requesterId, furnitureData) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
+  /* ================= Mobilier et espaces ================= */
+
+  _cleanRotation(v) {
+    const r = Math.round(num(Number(v), 0));
+    return r % 15 === 0 ? ((r % 360) + 360) % 360 : 0;
+  }
+
+  addFurniture(roomId, requesterId, data) {
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error };
     if (room.furniture.length >= CONSTANTS.MAX_FURNITURE_PER_ROOM) return { error: 'too_many_furniture' };
-
-    const gs = room.gridSize;
-    const id = `furn_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
-
-    const item = {
-      id,
-      type: (typeof furnitureData.type === 'string') ? furnitureData.type.slice(0, 50) : 'unknown',
-      x: Math.max(0, Math.min(gs - 1, Number(furnitureData.x) || 0)),
-      y: Math.max(0, Math.min(gs - 1, Number(furnitureData.y) || 0)),
-    };
-    // Zones dessinées par l'admin : dimensions personnalisées bornées
-    if (furnitureData.width !== undefined) {
-      item.width = Math.max(1, Math.min(14, parseInt(furnitureData.width) || 1));
-    }
-    if (furnitureData.height !== undefined) {
-      item.height = Math.max(1, Math.min(14, parseInt(furnitureData.height) || 1));
-    }
-
-    // Spaces/zones must NOT overlap each other (a person can only belong to one).
-    const idef = Environments.furnitureTypes[item.type];
-    if (idef && (idef.isZone || idef.isCollabSpace)) {
-      const iw = item.width || idef.width || 4, ih = item.height || idef.height || 4;
-      for (const f of room.furniture) {
-        const fdef = Environments.furnitureTypes[f.type];
-        if (!fdef || (!fdef.isZone && !fdef.isCollabSpace)) continue;
-        const fw = f.width || fdef.width || 4, fh = f.height || fdef.height || 4;
-        if (item.x < f.x + fw && item.x + iw > f.x && item.y < f.y + fh && item.y + ih > f.y) {
-          return { error: 'zone_overlap' };
-        }
-      }
-    }
-    // Improvement #6: validate rotation to 0/90/180/270
-    if (furnitureData.rotation !== undefined) {
-      const rot = parseInt(furnitureData.rotation) || 0;
-      item.rotation = [0, 90, 180, 270].includes(rot) ? rot : 0;
-    } else {
-      item.rotation = 0;
-    }
-    if (typeof furnitureData.variant === 'string') item.variant = furnitureData.variant.slice(0, 50);
-    if (typeof furnitureData.label === 'string') item.label = furnitureData.label.slice(0, 100);
-    if (typeof furnitureData.linkedDoorId === 'string') item.linkedDoorId = furnitureData.linkedDoorId.slice(0, 100);
-    if (typeof furnitureData.doorLabel === 'string') item.doorLabel = furnitureData.doorLabel.slice(0, 100);
-    if (typeof furnitureData.whiteboardId === 'string') item.whiteboardId = furnitureData.whiteboardId.slice(0, 100);
-
+    if (!Object.hasOwn(Environments.furnitureTypes, String(data.type))) return { error: 'unknown_type' };
+    const wanted = typeof data.id === 'string' && /^(furn|table)_[\w-]{1,80}$/.test(data.id) && !room.furniture.some((f) => f.id === data.id);
+    const item = { id: wanted ? data.id : 'furn_' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), type: data.type, rotation: 0 };
+    const applied = this._applyFurniture(room, item, data);
+    if (applied.error) return applied;
+    if (typeof data.boardId === 'string') item.boardId = data.boardId.slice(0, 100);
     room.furniture.push(item);
+    room.customized = true;
+    this._furnitureChanged(room);
+    this._persist(roomId);
     return { success: true, item };
   }
 
+  // Une seule porte d'entrée pour déplacer, tourner, redimensionner, renommer, relier.
+  updateFurniture(roomId, requesterId, furnitureId, patch) {
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error };
+    const item = room.furniture.find((f) => f.id === furnitureId);
+    if (!item) return { error: 'not_found' };
+    const next = Object.assign({}, item);
+    const applied = this._applyFurniture(room, next, patch);
+    if (applied.error) return Object.assign(applied, { item });
+    Object.assign(item, next);
+    if (!next.label) delete item.label;
+    const changed = [item];
+    if (patch.linkedDoorId !== undefined) changed.push(...this._linkDoor(room, item, patch.linkedDoorId));
+    room.customized = true;
+    this._furnitureChanged(room);
+    this._persist(roomId);
+    return { success: true, item, changed };
+  }
+
+  _applyFurniture(room, item, data) {
+    const gs = room.gridSize, def = Environments.furnitureTypes[item.type];
+    if (data.width !== undefined && def.isZone) item.width = clamp(Math.round(num(Number(data.width), def.width)), 2, 20);
+    if (data.height !== undefined && def.isZone) item.height = clamp(Math.round(num(Number(data.height), def.height)), 2, 20);
+    if (def.isPrivate) { item.width = Math.max(3, item.width || def.width); item.height = Math.max(3, item.height || def.height); }
+    if (data.rotation !== undefined) item.rotation = this._cleanRotation(data.rotation);
+    if (data.label !== undefined) item.label = text(data.label, 40) || undefined;
+    if (data.door !== undefined) item.door = [0, 1, 2, 3].includes(data.door) ? data.door : undefined;
+    if (data.x !== undefined || item.x === undefined) item.x = num(Number(data.x), 0);
+    if (data.y !== undefined || item.y === undefined) item.y = num(Number(data.y), 0);
+    const f = Space.footprint(item);
+    item.x = Math.round(clamp(item.x, 0, Math.max(0, gs - f.w)) * 4) / 4;
+    item.y = Math.round(clamp(item.y, 0, Math.max(0, gs - f.h)) * 4) / 4;
+    if (Space.overlapsZone(room.furniture, item)) return { error: 'zone_overlap' };
+    return {};
+  }
+
+  _linkDoor(room, door, targetId) {
+    const changed = [];
+    const unlink = (d) => { if (!d || !d.linkedDoorId) return; const o = room.furniture.find((f) => f.id === d.linkedDoorId); delete d.linkedDoorId; changed.push(d); if (o && o.linkedDoorId === d.id) { delete o.linkedDoorId; changed.push(o); } };
+    unlink(door);
+    const target = room.furniture.find((f) => f.id === targetId && f.type === 'door' && f.id !== door.id);
+    if (target) { unlink(target); door.linkedDoorId = target.id; target.linkedDoorId = door.id; changed.push(target); }
+    return changed;
+  }
+
   removeFurniture(roomId, requesterId, furnitureId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error };
     if (typeof furnitureId !== 'string') return { error: 'invalid_id' };
-    room.furniture = room.furniture.filter(f => f.id !== furnitureId);
-    return { success: true };
+    const item = room.furniture.find((f) => f.id === furnitureId) || null;
+    if (item) {
+      if (item.linkedDoorId) this._linkDoor(room, item, null);
+      room.furniture = room.furniture.filter((f) => f !== item);
+      room.customized = true;
+      this._furnitureChanged(room);
+      this._persist(roomId);
+    }
+    return { success: true, item };
   }
 
-  // ===== WHITEBOARD =====
+  /* ================= Tableaux ================= */
 
-  createWhiteboard(roomId, requesterId, data) {
+  _blankBoard(id) { return { id, title: null, template: null, strokes: [], texts: [], postits: [], activeUsers: new Set() }; }
+
+  board(roomId, wbId, create) {
     const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    if (room.whiteboards.size >= CONSTANTS.MAX_WHITEBOARDS_PER_ROOM) return { error: 'too_many_whiteboards' };
-
-    const id = `wb_${room.nextWhiteboardId++}`;
-    const wb = {
-      id,
-      x: Number(data.x) || 0,
-      y: Number(data.y) || 0,
-      radius: Math.max(1, Math.min(20, Number(data.radius) || 3)),
-      tableId: (typeof data.tableId === 'string') ? data.tableId : null,
-      strokes: [],
-      texts: [],
-      postits: [],
-      activeUsers: new Set(),
-    };
-    room.whiteboards.set(id, wb);
-    return { success: true, whiteboard: this.serializeWhiteboard(wb) };
-  }
-
-  deleteWhiteboard(roomId, requesterId, wbId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    room.whiteboards.delete(wbId);
-    return { success: true };
-  }
-
-  getOrCreateWhiteboard(room, wbId) {
-    if (typeof wbId !== 'string' || wbId.length > 100) return null;
+    if (!room || typeof wbId !== 'string' || !wbId || wbId.length > 100) return null;
     let wb = room.whiteboards.get(wbId);
-    if (!wb) {
+    if (!wb && create) {
       if (room.whiteboards.size >= CONSTANTS.MAX_WHITEBOARDS_PER_ROOM) return null;
-      wb = {
-        id: wbId, x: 0, y: 0, radius: 5, tableId: null,
-        strokes: [], texts: [], postits: [], activeUsers: new Set(),
-      };
+      wb = this._blankBoard(wbId);
       room.whiteboards.set(wbId, wb);
     }
-    return wb;
+    return wb || null;
   }
 
-  addWhiteboardStroke(roomId, wbId, strokeData) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    const wb = this.getOrCreateWhiteboard(room, wbId);
-    if (!wb) return null;
-    if (wb.strokes.length >= CONSTANTS.MAX_WB_STROKES) {
-      wb.strokes = wb.strokes.slice(Math.floor(CONSTANTS.MAX_WB_STROKES * 0.1));
-    }
-    wb.strokes.push(strokeData);
-    return strokeData;
-  }
+  boardView(wb) { return { id: wb.id, title: wb.title, template: wb.template, strokes: wb.strokes, texts: wb.texts, postits: wb.postits.map(publicPostit) }; }
 
-  addWhiteboardText(roomId, wbId, textData) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    const wb = this.getOrCreateWhiteboard(room, wbId);
+  // Ajoute ou met à jour un élément (trait, texte, post-it).
+  putBoardItem(roomId, wbId, kind, item, author) {
+    const caps = { strokes: CONSTANTS.MAX_WB_STROKES, texts: CONSTANTS.MAX_WB_TEXTS, postits: CONSTANTS.MAX_WB_POSTITS };
+    const cap = Object.hasOwn(caps, String(kind)) && caps[kind];
+    const clean = cap && cleanBoardItem(kind, item);
+    const wb = clean && this.board(roomId, wbId, true);
     if (!wb) return null;
-    if (wb.texts.length >= CONSTANTS.MAX_WB_TEXTS) return null;
-    wb.texts.push(textData);
-    return textData;
-  }
-
-  addWhiteboardPostit(roomId, wbId, postitData) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    const wb = this.getOrCreateWhiteboard(room, wbId);
-    if (!wb) return null;
-    const existing = wb.postits.findIndex(p => p.id === postitData.id);
-    if (existing >= 0) {
-      wb.postits[existing] = postitData;
+    const list = wb[kind], at = list.findIndex((o) => o.id === clean.id);
+    if (at >= 0) {
+      if (kind === 'postits') { clean.votes = list[at].votes || 0; clean.voters = list[at].voters; clean.pseudo = list[at].pseudo; }
+      list[at] = clean;
     } else {
-      if (wb.postits.length >= CONSTANTS.MAX_WB_POSTITS) return null;
-      wb.postits.push(postitData);
+      if (list.length >= cap) {
+        if (kind !== 'strokes') return null;
+        list.splice(0, Math.ceil(cap * 0.1)); // un vieux trait cède la place
+      }
+      if (kind === 'postits') { clean.votes = 0; if (author) clean.pseudo = author; }
+      list.push(clean);
     }
-    return postitData;
+    this._persist(roomId);
+    return kind === 'postits' ? publicPostit(clean) : clean;
   }
 
-  undoWhiteboardStroke(roomId, wbId, socketId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    const wb = this.getOrCreateWhiteboard(room, wbId);
-    if (!wb) return null;
-    for (let i = wb.strokes.length - 1; i >= 0; i--) {
-      if (wb.strokes[i].socketId === socketId) {
-        wb.strokes.splice(i, 1);
-        return { index: i };
-      }
+  removeBoardItem(roomId, wbId, kind, id) {
+    const wb = this.board(roomId, wbId);
+    if (!wb || !['strokes', 'texts', 'postits'].includes(kind)) return false;
+    const before = wb[kind].length;
+    wb[kind] = wb[kind].filter((o) => o.id !== id);
+    if (wb[kind].length === before) return false;
+    this._persist(roomId);
+    return true;
+  }
+
+  // Vote par points : le serveur compte, personne ne dépasse son quota.
+  voteBoardPostit(roomId, wbId, postitId, voter, delta) {
+    const wb = this.board(roomId, wbId), p = wb && wb.postits.find((o) => o.id === postitId);
+    if (!p) return { error: 'not_found' };
+    const used = wb.postits.reduce((s, o) => s + ((o.voters && o.voters[voter]) || 0), 0);
+    p.voters = p.voters || {};
+    if (delta > 0) {
+      if (used >= CONSTANTS.MAX_DOT_VOTES) return { error: 'no_votes_left', used };
+      p.voters[voter] = (p.voters[voter] || 0) + 1;
+      p.votes = (p.votes || 0) + 1;
+    } else {
+      if (!p.voters[voter]) return { error: 'nothing_to_remove', used };
+      p.voters[voter]--;
+      p.votes = Math.max(0, (p.votes || 0) - 1);
     }
-    return null;
+    this._persist(roomId);
+    return { success: true, postit: publicPostit(p), used: used + (delta > 0 ? 1 : -1) };
+  }
+
+  votesUsed(roomId, wbId, voter) {
+    const wb = this.board(roomId, wbId);
+    return wb ? wb.postits.reduce((s, o) => s + ((o.voters && o.voters[voter]) || 0), 0) : 0;
+  }
+
+  setBoardMeta(roomId, wbId, patch) {
+    const wb = this.board(roomId, wbId, true);
+    if (!wb) return null;
+    if (patch.template !== undefined) wb.template = text(patch.template, 30) || null;
+    if (patch.title !== undefined) wb.title = text(patch.title, 60) || null;
+    this._persist(roomId);
+    return { template: wb.template, title: wb.title };
   }
 
   clearWhiteboard(roomId, requesterId, wbId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    const wb = this.getOrCreateWhiteboard(room, wbId);
+    const { error } = this._admin(roomId, requesterId);
+    if (error) return { error };
+    const wb = this.board(roomId, wbId);
     if (!wb) return { error: 'whiteboard_not_found' };
-    wb.strokes = [];
-    wb.texts = [];
-    wb.postits = [];
-        this._persist(roomId);
-        this._persist(roomId);
-        this._persist(roomId);
-        this._persist(roomId);
+    wb.strokes = []; wb.texts = []; wb.postits = [];
+    this._persist(roomId);
     return { success: true };
   }
 
-  serializeWhiteboard(wb) {
-    return {
-      id: wb.id,
-      x: wb.x,
-      y: wb.y,
-      radius: wb.radius,
-      tableId: wb.tableId,
-      strokeCount: wb.strokes.length,
-      activeUserCount: wb.activeUsers.size,
-    };
+  // Notes texte attachées à un espace ou une table.
+  updateTableNotes(roomId, key, content) {
+    const room = this.rooms.get(roomId);
+    if (!room || typeof key !== 'string' || !key || key.length > 100 || typeof content !== 'string') return null;
+    if (!room.tableNotes.has(key) && room.tableNotes.size >= 200) return null;
+    const notes = { content: content.slice(0, CONSTANTS.MAX_TABLE_NOTES_LENGTH), lastUpdated: Date.now() };
+    room.tableNotes.set(key, notes);
+    this._persist(roomId);
+    return notes;
   }
 
-  // ===== VOTES =====
-
-  createVote(roomId, requesterId, voteData) {
+  getTableNotes(roomId, key) {
     const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
+    return (room && room.tableNotes.get(key)) || null;
+  }
+
+  /* ================= Votes ================= */
+
+  createVote(roomId, requesterId, data) {
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error };
+    if (!text(data.question, 300)) return { error: 'invalid_question' };
+    if (!Array.isArray(data.options) || data.options.length < 2 || data.options.length > 20) return { error: 'invalid_options' };
+    // Les votes finis laissent la place, sinon une longue journée bloque tout.
+    for (const [id, v] of room.votes) if (room.votes.size >= CONSTANTS.MAX_VOTES_PER_ROOM && !v.active) room.votes.delete(id);
     if (room.votes.size >= CONSTANTS.MAX_VOTES_PER_ROOM) return { error: 'too_many_votes' };
-
-    if (!voteData.question || typeof voteData.question !== 'string') return { error: 'invalid_question' };
-    if (!Array.isArray(voteData.options) || voteData.options.length < 2 || voteData.options.length > 20) return { error: 'invalid_options' };
-
-    const id = `vote_${room.nextVoteId++}`;
     const vote = {
-      id,
-      question: voteData.question.toString().slice(0, 300),
-      options: voteData.options.map(o => ({ text: (o || '').toString().slice(0, 100), votes: 0 })),
-      anonymous: !!voteData.anonymous,
-      scope: (voteData.scope === 'table') ? 'table' : 'global',
-      tableId: (typeof voteData.tableId === 'string') ? voteData.tableId : null,
-      voters: new Map(),
-      active: true,
-      duration: Math.max(5, Math.min(3600, parseInt(voteData.duration) || 60)),
-      createdAt: Date.now(),
+      id: 'vote_' + room.nextVoteId++,
+      question: text(data.question, 300),
+      options: data.options.map((o) => ({ text: String(o || '').slice(0, 100), votes: 0 })),
+      voters: new Map(), active: true, anonymous: data.anonymous !== false,
+      duration: clamp(parseInt(data.duration) || 60, 5, 3600), createdAt: Date.now(),
     };
-    room.votes.set(id, vote);
+    room.votes.set(vote.id, vote);
     return { success: true, vote: this.serializeVote(vote) };
   }
 
   castVote(roomId, socketId, voteId, optionIndex) {
     const room = this.rooms.get(roomId);
     if (!room) return { error: 'room_not_found' };
+    const p = room.participants.get(socketId);
+    const vote = typeof voteId === 'string' && room.votes.get(voteId);
     if (typeof voteId !== 'string') return { error: 'invalid_vote_id' };
-    const vote = room.votes.get(voteId);
     if (!vote || !vote.active) return { error: 'vote_not_found' };
-    if (vote.voters.has(socketId)) return { error: 'already_voted' };
+    // L'identité suit la personne, pas la connexion : recharger ne redonne pas de voix.
+    const voter = (p && p.clientId) || socketId;
+    if (vote.voters.has(voter)) return { error: 'already_voted' };
     const idx = parseInt(optionIndex);
     if (!isFinite(idx) || idx < 0 || idx >= vote.options.length) return { error: 'invalid_option' };
-
     vote.options[idx].votes++;
-    vote.voters.set(socketId, idx);
+    vote.voters.set(voter, idx);
     return { success: true, results: this.serializeVote(vote) };
   }
 
   endVote(roomId, voteId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    const vote = room.votes.get(voteId);
+    const room = this.rooms.get(roomId), vote = room && room.votes.get(voteId);
     if (!vote) return null;
     vote.active = false;
     return this.serializeVote(vote);
   }
 
-  serializeVote(vote) {
+  serializeVote(v) {
     return {
-      id: vote.id,
-      question: vote.question,
-      options: vote.options,
-      anonymous: vote.anonymous,
-      scope: vote.scope,
-      tableId: vote.tableId,
-      totalVoters: vote.voters.size,
-      active: vote.active,
+      id: v.id, question: v.question, options: v.options, anonymous: v.anonymous, totalVoters: v.voters.size, active: v.active,
+      endsIn: v.active ? Math.max(0, v.duration - (Date.now() - v.createdAt) / 1000) : 0,
     };
   }
 
-  // ===== TIMERS =====
+  /* ================= Minuteurs ================= */
 
-  createTimer(roomId, requesterId, timerData) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
+  createTimer(roomId, requesterId, data) {
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error };
+    for (const [id, t] of room.timers) if (room.timers.size >= CONSTANTS.MAX_TIMERS_PER_ROOM && !t.running) room.timers.delete(id);
     if (room.timers.size >= CONSTANTS.MAX_TIMERS_PER_ROOM) return { error: 'too_many_timers' };
-
-    const duration = Math.max(5, Math.min(3600, Math.round(Number(timerData.duration) || 300)));
-    const id = `timer_${room.nextTimerId++}`;
+    const duration = clamp(Math.round(Number(data.duration) || 300), 5, 7200);
     const timer = {
-      id,
-      duration,
-      remaining: duration,
-      scope: (timerData.scope === 'table') ? 'table' : 'global',
-      tableId: (typeof timerData.tableId === 'string') ? timerData.tableId : null,
-      running: true,
-      paused: false,
-      startedAt: Date.now(),
+      id: 'timer_' + room.nextTimerId++, label: text(data.label, 60) || null,
+      duration, remaining: duration, running: true, paused: false, startedAt: Date.now(),
     };
-    room.timers.set(id, timer);
-    return { success: true, timer };
+    room.timers.set(timer.id, timer);
+    return { success: true, timer: this.serializeTimer(timer) };
+  }
+
+  // `remaining` est figé à la dernière reprise ; le temps écoulé depuis s'en déduit.
+  timeLeft(t) { return !t.running ? 0 : t.paused ? t.remaining : Math.max(0, t.remaining - (Date.now() - t.startedAt) / 1000); }
+
+  serializeTimer(t) { return { id: t.id, label: t.label, duration: t.duration, remaining: this.timeLeft(t), running: t.running, paused: t.paused }; }
+
+  _timer(roomId, requesterId, timerId) {
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error };
+    if (typeof timerId !== 'string') return { error: 'invalid_timer_id' };
+    const timer = room.timers.get(timerId);
+    return timer ? { room, timer } : { error: 'not_found' };
   }
 
   pauseTimer(roomId, requesterId, timerId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    if (typeof timerId !== 'string') return { error: 'invalid_timer_id' };
-    const timer = room.timers.get(timerId);
-    if (!timer) return { error: 'not_found' };
+    const { timer, error } = this._timer(roomId, requesterId, timerId);
+    if (error) return { error };
     if (!timer.running) return { error: 'timer_not_running' };
+    if (timer.paused) timer.startedAt = Date.now(); else timer.remaining = this.timeLeft(timer);
     timer.paused = !timer.paused;
-    if (timer.paused) {
-      timer.remaining = Math.max(0, timer.remaining - (Date.now() - timer.startedAt) / 1000);
-    } else {
-      timer.startedAt = Date.now();
-    }
-    return { success: true, timer };
+    return { success: true, timer: this.serializeTimer(timer) };
   }
 
-  // ===== TABLE NOTES =====
-
-  updateTableNotes(roomId, tableId, content) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    if (typeof tableId !== 'string') return null;
-    const notes = room.tableNotes.get(tableId);
-    if (!notes) return null;
-    if (typeof content !== 'string') return null;
-    notes.content = content.slice(0, CONSTANTS.MAX_TABLE_NOTES_LENGTH);
-    notes.lastUpdated = Date.now();
-    return notes;
+  extendTimer(roomId, requesterId, timerId, seconds) {
+    const { timer, error } = this._timer(roomId, requesterId, timerId);
+    if (error) return { error };
+    if (!timer.running) return { error: 'timer_not_running' };
+    const add = clamp(Math.round(num(seconds, 60)), -3600, 3600);
+    timer.remaining = clamp(this.timeLeft(timer) + add, 1, 7200);
+    timer.duration = Math.max(timer.duration, timer.remaining);
+    timer.startedAt = Date.now();
+    return { success: true, timer: this.serializeTimer(timer) };
   }
 
-  getTableNotes(roomId, tableId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    return room.tableNotes.get(tableId) || null;
+  cancelTimer(roomId, requesterId, timerId) {
+    const { room, error } = this._timer(roomId, requesterId, timerId);
+    if (error) return { error };
+    room.timers.delete(timerId);
+    return { success: true };
   }
 
-  // ===== RAISED HANDS =====
+  /* ================= Personnes : main, micro, statut ================= */
 
   toggleRaisedHand(roomId, socketId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    const p = room.participants.get(socketId);
+    const p = this._person(roomId, socketId);
     if (!p) return null;
     p.handRaised = !p.handRaised;
-    if (p.handRaised) {
-      room.raisedHands.set(socketId, { pseudo: p.pseudo, time: Date.now() });
-    } else {
-      room.raisedHands.delete(socketId);
-    }
+    const hands = this.rooms.get(roomId).raisedHands;
+    if (p.handRaised) hands.set(socketId, { pseudo: p.pseudo, time: Date.now() }); else hands.delete(socketId);
     return { handRaised: p.handRaised, pseudo: p.pseudo };
   }
 
   lowerAllHands(roomId, requesterId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    for (const [sid] of room.raisedHands) {
-      const p = room.participants.get(sid);
-      if (p) p.handRaised = false;
-    }
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error };
+    for (const p of room.participants.values()) p.handRaised = false;
     room.raisedHands.clear();
     return { success: true };
   }
 
-  // ===== MUTE STATE =====
-
   setMuted(roomId, socketId, muted) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    const p = room.participants.get(socketId);
+    const p = this._person(roomId, socketId);
     if (!p) return null;
-    p.isMuted = !!muted;
+    p.isMuted = !!muted || p.muteLocked;
     return { isMuted: p.isMuted };
   }
 
-  // ===== VIDEO MODE (webcam bubble vs avatar) =====
+  setMuteLock(roomId, requesterId, targetId, locked) {
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error };
+    const t = room.participants.get(targetId);
+    if (!t) return { error: 'not_found' };
+    if (t.role === 'creator' && targetId !== requesterId) return { error: 'cannot_mute_creator' };
+    t.muteLocked = !!locked;
+    if (t.muteLocked) t.isMuted = true;
+    this._persist(roomId);
+    return { success: true, locked: t.muteLocked, isMuted: t.isMuted };
+  }
+
+  muteAll(roomId, requesterId) {
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error };
+    const muted = [];
+    for (const [sid, p] of room.participants) if (sid !== requesterId) { p.isMuted = true; muted.push(sid); }
+    return { success: true, muted };
+  }
 
   setVideoMode(roomId, socketId, enabled) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    const p = room.participants.get(socketId);
+    const p = this._person(roomId, socketId);
     if (!p) return null;
     p.videoMode = !!enabled;
     return { videoMode: p.videoMode, pseudo: p.pseudo };
   }
 
-  // ===== CANCEL TIMER (improvement #1) =====
-
-  cancelTimer(roomId, requesterId, timerId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    if (typeof timerId !== 'string') return { error: 'invalid_timer_id' };
-    const timer = room.timers.get(timerId);
-    if (!timer) return { error: 'not_found' };
-    room.timers.delete(timerId);
-    return { success: true };
+  // Changer de prénom ou de tenue sans sortir de la salle.
+  updateProfile(roomId, socketId, data) {
+    const p = this._person(roomId, socketId);
+    if (!p) return { error: 'not_in_room' };
+    p.pseudo = text(String(data.pseudo || ''), 30) || p.pseudo;
+    Object.assign(p.colors, cleanColors(data.colors, p.colors));
+    if (typeof data.accessory === 'string' && data.accessory.length <= 30) p.accessory = data.accessory;
+    if (HAIR_STYLES.includes(data.hairStyle)) p.hairStyle = data.hairStyle;
+    return { success: true, profile: { socketId, pseudo: p.pseudo, colors: p.colors, accessory: p.accessory, hairStyle: p.hairStyle } };
   }
 
-  // ===== ROOM NAME CHANGE (improvement #4) =====
-
-  renameRoom(roomId, requesterId, newName) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    if (typeof newName !== 'string' || !newName.trim()) return { error: 'invalid_name' };
-    room.name = newName.trim().slice(0, 60);
-    return { success: true, name: room.name };
+  setParticipantStatus(roomId, socketId, status) {
+    if (!this.rooms.has(roomId)) return { error: 'room_not_found' };
+    const p = this._person(roomId, socketId);
+    if (!p) return { error: 'not_in_room' };
+    p.status = typeof status === 'string' && status ? status.slice(0, 8) : null;
+    return { success: true, status: p.status };
   }
 
-  // ===== FURNITURE ROTATION (improvement #6) =====
-
-  rotateFurniture(roomId, requesterId, furnitureId, rotation) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    if (typeof furnitureId !== 'string') return { error: 'invalid_id' };
-    const item = room.furniture.find(f => f.id === furnitureId);
-    if (!item) return { error: 'not_found' };
-    // Only allow 0, 90, 180, 270
-    const validRotations = [0, 90, 180, 270];
-    const rot = parseInt(rotation) || 0;
-    item.rotation = validRotations.includes(rot) ? rot : 0;
-    return { success: true, item };
+  setBroadcasting(roomId, socketId, on) {
+    const p = this._person(roomId, socketId);
+    if (!p || (on && !p.isAdmin)) return null;
+    p.broadcasting = !!on;
+    return { broadcasting: p.broadcasting };
   }
 
-  // ===== VOTE RESULTS EXPORT (improvement #8) =====
+  /* ================= Partages d'écran ================= */
 
-  exportVoteResults(roomId, voteId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    const vote = room.votes.get(voteId);
-    if (!vote) return null;
-    return JSON.stringify({
-      id: vote.id,
-      question: vote.question,
-      options: vote.options.map(o => ({ text: o.text, votes: o.votes })),
-      totalVoters: vote.voters.size,
-      active: vote.active,
-      anonymous: vote.anonymous,
-      createdAt: vote.createdAt,
-    });
-  }
-
-  // ===== ROOM STATISTICS (improvement #10) =====
-
-  getRoomStats(roomId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    return {
-      messagesSent: room.stats.messagesSent,
-      reactionsCount: room.stats.reactionsCount,
-      timeActive: Date.now() - room.stats.timeActive,
-      participantCount: room.participants.size,
-      tableCount: room.tables.size,
-      furnitureCount: room.furniture.length,
+  startShare(roomId, socketId, data) {
+    const p = this._person(roomId, socketId);
+    if (!p) return { error: 'not_in_room' };
+    const room = this.rooms.get(roomId), stage = !!this.spaceOf(room).stageAt(p.x, p.y);
+    const share = {
+      socketId, pseudo: p.pseudo,
+      // Montrer à toute la salle, c'est pour l'animateur ou celui qui est sur l'estrade.
+      scope: data && data.scope === 'room' && (p.isAdmin || stage) ? 'room' : 'group',
+      screenId: data && typeof data.screenId === 'string' && room.furniture.some((f) => f.id === data.screenId) ? data.screenId : null,
+      x: clamp(num(data && data.x, p.x), 0, room.gridSize), y: clamp(num(data && data.y, p.y), 0, room.gridSize),
+      rotation: num(data && data.rotation, 0),
     };
+    room.shares.set(socketId, share);
+    return { success: true, share };
   }
 
-  incrementStat(roomId, statName) {
+  stopShare(roomId, socketId) {
     const room = this.rooms.get(roomId);
-    if (!room || !room.stats) return;
-    if (typeof room.stats[statName] === 'number') {
-      room.stats[statName]++;
-    }
+    return !!(room && room.shares.delete(socketId));
   }
 
-  // ===== THEME PRESETS (improvement #11) =====
+  /* ================= Chat, invitations, chiffres ================= */
 
-  saveThemePreset(roomId, requesterId, presetName, themeData) {
+  addChatMessage(roomId, socketId, body, scope) {
+    const p = this._person(roomId, socketId);
+    const msg = p && { id: crypto.randomBytes(5).toString('hex'), socketId, pseudo: p.pseudo, text: String(body || '').trim().slice(0, 500), scope: scope === 'group' ? 'group' : 'room', timestamp: Date.now() };
+    if (!msg || !msg.text) return null;
     const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    if (typeof presetName !== 'string' || !presetName.trim()) return { error: 'invalid_name' };
-    const name = presetName.trim().slice(0, 30);
-    if (room.themePresets.size >= 20) return { error: 'too_many_presets' };
-    room.themePresets.set(name, { ...themeData });
-    return { success: true, name };
-  }
-
-  loadThemePreset(roomId, requesterId, presetName) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    const preset = room.themePresets.get(presetName);
-    if (!preset) return { error: 'preset_not_found' };
-    // Apply preset to theme
-    const allowedKeys = ['floorColor1', 'floorColor2', 'bgColor', 'glowColor', 'mode'];
-    for (const key of allowedKeys) {
-      if (preset[key] !== undefined) room.theme[key] = preset[key];
-    }
-    room.theme.preset = presetName;
-    return { success: true, theme: room.theme };
-  }
-
-  // ===== GRID SNAP (improvement #12) — furniture coords snap to integer =====
-  // Already handled by Math.max(0, Math.min(gs-1, Number(...) || 0)) in addFurniture
-  // Adding explicit snap method for client use
-  snapToGrid(x, y) {
-    return { x: Math.round(x), y: Math.round(y) };
-  }
-
-  // ===== FURNITURE COLLISION (improvement #13) =====
-
-  checkFurnitureCollision(room, x, y, type, excludeId) {
-    const Envs = require('../client/js/environments');
-    const def = Envs.furnitureTypes ? Envs.furnitureTypes[type] : null;
-    const w = (def && def.width) || 1;
-    const h = (def && def.height) || 1;
-    for (const item of room.furniture) {
-      if (excludeId && item.id === excludeId) continue;
-      const idef = Envs.furnitureTypes ? Envs.furnitureTypes[item.type] : null;
-      const iw = (idef && idef.width) || 1;
-      const ih = (idef && idef.height) || 1;
-      // AABB overlap check
-      if (x < item.x + iw && x + w > item.x && y < item.y + ih && y + h > item.y) {
-        return true; // collision
-      }
-    }
-    return false;
-  }
-
-  // ===== UNDO FURNITURE PLACEMENT (improvement #14) =====
-  // Server tracks last placed furniture per socket for undo
-
-  undoLastFurniture(roomId, requesterId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    if (room.furniture.length === 0) return { error: 'nothing_to_undo' };
-    const removed = room.furniture.pop();
-    return { success: true, removedId: removed.id };
-  }
-
-  // ===== AUTO-PAUSE TIMER (improvement #16) =====
-
-  checkTimerAutoPause(roomId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return;
-    const activeCount = [...room.participants.values()].filter(p => !p.disconnected).length;
-    for (const [, timer] of room.timers) {
-      if (timer.running && !timer.paused && activeCount === 0) {
-        timer.paused = true;
-        timer.autoPaused = true;
-        timer.remaining = Math.max(0, timer.remaining - (Date.now() - timer.startedAt) / 1000);
-      }
-    }
-  }
-
-  checkTimerAutoResume(roomId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return;
-    for (const [, timer] of room.timers) {
-      if (timer.running && timer.paused && timer.autoPaused) {
-        timer.paused = false;
-        timer.autoPaused = false;
-        timer.startedAt = Date.now();
-      }
-    }
-  }
-
-  // ===== VOTE TIMER (improvement #17) =====
-  // Votes already have a duration field; this adds explicit method
-  isVoteExpired(roomId, voteId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return true;
-    const vote = room.votes.get(voteId);
-    if (!vote || !vote.active) return true;
-    const elapsed = (Date.now() - vote.createdAt) / 1000;
-    return elapsed >= vote.duration;
-  }
-
-  // ===== CHAT HISTORY LIMIT (improvement #18) =====
-
-  addChatMessage(roomId, socketId, text) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    const p = room.participants.get(socketId);
-    if (!p) return null;
-    const msg = {
-      socketId,
-      pseudo: p.pseudo,
-      text: (text || '').toString().trim().slice(0, 200),
-      timestamp: Date.now(),
-    };
-    if (!msg.text) return null;
-    room.chatHistory.push(msg);
-    if (room.chatHistory.length > CONSTANTS.MAX_CHAT_MESSAGES_STORED) {
-      room.chatHistory = room.chatHistory.slice(-CONSTANTS.MAX_CHAT_MESSAGES_STORED);
+    if (msg.scope === 'room') { // une conversation de groupe reste dans le groupe
+      room.chatHistory.push(msg);
+      if (room.chatHistory.length > CONSTANTS.MAX_CHAT_MESSAGES_STORED) room.chatHistory = room.chatHistory.slice(-CONSTANTS.MAX_CHAT_MESSAGES_STORED);
+      this._persist(roomId);
     }
     room.stats.messagesSent++;
     p.lastAction = Date.now();
     return msg;
   }
 
-  // ===== ROOM INVITE CODE (improvement #20) =====
+  incrementStat(roomId, name) {
+    const room = this.rooms.get(roomId);
+    if (room && typeof room.stats[name] === 'number') room.stats[name]++;
+  }
 
   _generateInviteCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I/O/0/1 for clarity
-    const bytes = crypto.randomBytes(CONSTANTS.INVITE_CODE_LENGTH);
-    let code = '';
-    for (let i = 0; i < CONSTANTS.INVITE_CODE_LENGTH; i++) {
-      code += chars[bytes[i] % chars.length];
-    }
-    return code;
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sans I, O, 0, 1
+    return [...crypto.randomBytes(CONSTANTS.INVITE_CODE_LENGTH)].map((b) => chars[b % chars.length]).join('');
   }
 
   findRoomByInviteCode(code) {
     if (typeof code !== 'string') return null;
-    const upper = code.toUpperCase().trim();
-    for (const [roomId, room] of this.rooms) {
-      if (room.inviteCode === upper && !room.closed) return roomId;
-    }
-    return null;
+    const wanted = code.toUpperCase().trim();
+    if (wanted.length !== CONSTANTS.INVITE_CODE_LENGTH) return null;
+    for (const [id, room] of this.rooms) if (room.inviteCode === wanted && !room.closed) return id;
+    // Une salle endormie garde son code.
+    return this.persistence.enabled ? this.persistence.find((s) => s.inviteCode === wanted && !s.closed) : null;
   }
 
-  // ===== RAISED HANDS COUNT (improvement #21) =====
-
-  getRaisedHandsCount(roomId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return 0;
-    return room.raisedHands.size;
-  }
-
-  // ===== MUTE ALL (improvement #22) =====
-
-  muteAll(roomId, requesterId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    const muted = [];
-    for (const [sid, p] of room.participants) {
-      if (sid !== requesterId) {
-        p.isMuted = true;
-        muted.push(sid);
-      }
-    }
-    return { success: true, muted };
-  }
-
-  // ===== VERROUILLAGE DE SALLE =====
-
-  setRoomLocked(roomId, requesterId, locked) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    room.locked = !!locked;
-    this._persist(roomId);
-    return { success: true, locked: room.locked };
-  }
-
-  // ===== STATUT / HUMEUR DU PARTICIPANT =====
-
-  setParticipantStatus(roomId, socketId, status) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const p = room.participants.get(socketId);
-    if (!p) return { error: 'not_in_room' };
-    const clean = (typeof status === 'string') ? status.slice(0, 8) : '';
-    p.status = clean || null;
-    return { success: true, status: p.status };
-  }
-
-  // ===== CONFIGURABLE AUDIO RADIUS (improvement #24) =====
-
-  setAudioRadius(roomId, requesterId, radius) {
-    const room = this.rooms.get(roomId);
-    if (!room) return { error: 'room_not_found' };
-    const requester = room.participants.get(requesterId);
-    if (!requester || !requester.isAdmin) return { error: 'not_admin' };
-    const numRadius = typeof radius === 'number' && isFinite(radius) ? radius : CONSTANTS.AUDIO_RADIUS;
-    const r = Math.max(CONSTANTS.AUDIO_RADIUS_MIN, Math.min(CONSTANTS.AUDIO_RADIUS_MAX, numRadius));
-    room.audioRadius = r;
-    return { success: true, audioRadius: r };
-  }
-
-  // ===== ROOM CREATION DATE (improvement #25) =====
-  // Already stored as room.createdAt; this provides formatted access
-
-  getRoomCreationDate(roomId) {
-    const room = this.rooms.get(roomId);
-    if (!room) return null;
-    return room.createdAt;
-  }
-
-  // Cleanup on shutdown
   destroy() {
-    if (this._sweepInterval) {
-      clearInterval(this._sweepInterval);
-      this._sweepInterval = null;
-    }
-    if (this._autosaveInterval) {
-      clearInterval(this._autosaveInterval);
-      this._autosaveInterval = null;
-    }
-    for (const [, tid] of this._cleanupTimers) {
-      clearTimeout(tid);
-    }
+    clearInterval(this._sweepInterval);
+    clearInterval(this._autosaveInterval);
+    for (const t of this._cleanupTimers.values()) clearTimeout(t);
     this._cleanupTimers.clear();
+    this.persistence.flushAll();
   }
 }
 
+/* ================= Aides ================= */
+
+// Un meuble-tableau et son contenu.
+function boardIdOf(item) {
+  const def = Environments.furnitureTypes[item.type];
+  return def && (def.isBoard || def.isWorkTable) ? item.boardId || 'wb_' + item.id : null;
+}
+
+function publicPostit(p) { const { voters, ...rest } = p; return rest; }
+
+// Ne garde que des champs connus et bornés : un client bricolé ne peut ni
+// gonfler la mémoire ni glisser du HTML chez les autres.
+function cleanColors(colors, fallback) {
+  const out = {};
+  for (const key of Object.keys(CONSTANTS.DEFAULT_COLORS)) {
+    const v = colors && colors[key];
+    out[key] = typeof v === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(v) ? v : fallback[key];
+  }
+  return out;
+}
+
+function cleanBoardItem(kind, it) {
+  if (!it || typeof it !== 'object') return null;
+  const id = typeof it.id === 'string' && it.id ? it.id.slice(0, 60) : 'i_' + crypto.randomBytes(6).toString('hex');
+  const n = (v, d) => Math.round(clamp(num(v, d || 0), -20000, 20000) * 10) / 10;
+  const color = (v, d) => (typeof v === 'string' && /^(#[0-9a-fA-F]{3,8}|rgba?\([\d., ]{5,40}\))$/.test(v) ? v : d);
+  if (kind === 'postits') {
+    return { id, text: String(it.text || '').slice(0, 1000), x: n(it.x), y: n(it.y), w: clamp(n(it.w, 180), 100, 800), h: clamp(n(it.h, 150), 80, 800), color: color(it.color, '#FFE066'), pseudo: String(it.pseudo || '').slice(0, 30), votes: 0 };
+  }
+  if (kind === 'texts') return { id, text: String(it.text || '').slice(0, 1000), x: n(it.x), y: n(it.y), size: clamp(n(it.size, 28), 10, 120), color: color(it.color, '#1d2138') };
+  const base = { id, type: ['pen', 'shape', 'circle'].includes(it.type) ? it.type : 'pen', color: color(it.color, '#1d2138'), width: clamp(num(it.width, 3), 1, 60) };
+  if (it.pseudo) base.pseudo = String(it.pseudo).slice(0, 30);
+  if (base.type === 'shape') return Object.assign(base, { shape: ['rect', 'ellipse', 'arrow', 'line'].includes(it.shape) ? it.shape : 'rect', x: n(it.x), y: n(it.y), w: n(it.w), h: n(it.h) });
+  if (base.type === 'circle') { const c = it.circle || {}; return Object.assign(base, { circle: { cx: n(c.cx), cy: n(c.cy), rx: n(c.rx), ry: n(c.ry), label: String(c.label || '').slice(0, 60) } }); }
+  const points = (Array.isArray(it.points) ? it.points : []).slice(0, 4000).map((p) => ({ x: n(p && p.x), y: n(p && p.y) }));
+  return Object.assign(base, { points });
+}
+
 const instance = new RoomManager();
-instance.RoomManager = RoomManager; // expose class for isolated/persistence tests
+instance.RoomManager = RoomManager;
+instance.boardIdOf = boardIdOf;
 module.exports = instance;

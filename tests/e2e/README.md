@@ -1,24 +1,24 @@
-# Tests E2E (Playwright)
+# Parcours réels
 
-Vérifications visuelles et fonctionnelles réelles sous Chromium headless —
-la méthode « 1500 utilisateurs » utilisée pour chaque livraison.
-
-## Lancer
+De vrais navigateurs, un vrai serveur jetable par scénario, de faux micros et de faux écrans.
 
 ```bash
-npm install playwright && npx playwright install chromium
-PORT=3456 npm start &          # serveur local
-node tests/e2e/parcours-complet.e2e.js   # landing → onboarding → scène → thèmes
-node tests/e2e/interactions.e2e.js       # zoom, saisie chat, clic pastille tableau
-node tests/e2e/panneau-admin.e2e.js      # panneau admin, onglets
+npm i --no-save playwright && npx playwright install chromium
+npm run test:e2e                 # tout, deux scénarios à la fois
+npm run test:e2e -- voix monde   # au choix
+SHOTS=/tmp/captures npm run test:e2e -- tableaux   # avec captures d'écran
 ```
 
-Les captures sont écrites dans `/tmp/shots/` — à inspecter visuellement.
+| Scénario | Ce qu'il vérifie |
+| --- | --- |
+| `accueil` | la salle jouable, créer, rejoindre par code, retrouver ses salles, page sans 3D |
+| `voix` | qui entend qui : distance, table, salle vitrée, estrade, micros coupés |
+| `monde` | marcher, s'asseoir, monter sur l'estrade, caméra, vue de dessus |
+| `tableaux` | écrire à plusieurs, voter, annuler, ne rien perdre |
+| `ecran` | partager son écran à la bonne audience, le voir en grand |
+| `animation` | groupes, minuteur, vote, tirage, jeu, réglages de la salle |
+| `amenager` | glisser, déplacer, tourner, annuler, relier les portails |
+| `retours` | revenir, coupure réseau, second onglet, salle fermée, téléphone |
 
-## Règles d'or (cf. ROADMAP.md)
-1. Chaque changement visuel = capture avant/après.
-2. Les parcours multi-utilisateurs se testent avec PLUSIEURS contextes
-   navigateur (un par participant) — un seul contexte partage localStorage
-   et reprend la session.
-3. Toujours vérifier les états calculés (getComputedStyle, positions),
-   pas seulement « ça n'a pas planté ».
+Chaque personne a son propre contexte navigateur : dans un seul, tout le monde partagerait la même session.
+Un scénario échoue aussi si une erreur apparaît dans la console d'un navigateur ou du serveur.

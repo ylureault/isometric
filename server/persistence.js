@@ -11,7 +11,7 @@ class Persistence {
   constructor(opts) {
     opts = opts || {};
     this.enabled = opts.enabled !== false;
-    this.dir = opts.dir || path.join(__dirname, '..', 'data', 'rooms');
+    this.dir = opts.dir || process.env.DATA_DIR || path.join(__dirname, '..', 'data', 'rooms');
     this._pending = new Map(); // roomId -> { timer, getSnapshot }
     if (this.enabled) {
       try {
@@ -25,6 +25,23 @@ class Persistence {
 
   _file(roomId) {
     return path.join(this.dir, encodeURIComponent(roomId) + '.json');
+  }
+
+  // Read one room's snapshot, or null when it does not exist (or is unreadable).
+  load(roomId) {
+    if (!this.enabled) return null;
+    try {
+      return JSON.parse(fs.readFileSync(this._file(roomId), 'utf8'));
+    } catch (e) {
+      if (e.code !== 'ENOENT') console.error('[persistence] unreadable room', roomId, e.message);
+      return null;
+    }
+  }
+
+  // Id of the first persisted room matching the predicate.
+  find(match) {
+    const snap = this.loadAll().find(match);
+    return snap ? snap.id : null;
   }
 
   // Load every persisted room. Returns an array of snapshot objects.
@@ -61,13 +78,13 @@ class Persistence {
     entry = { getSnapshot, timer: null };
     entry.timer = setTimeout(() => {
       this._pending.delete(roomId);
-      this._writeNow(roomId, entry.getSnapshot);
+      this.writeNow(roomId, entry.getSnapshot);
     }, DEBOUNCE_MS);
     if (entry.timer.unref) entry.timer.unref();
     this._pending.set(roomId, entry);
   }
 
-  _writeNow(roomId, getSnapshot) {
+  writeNow(roomId, getSnapshot) {
     if (!this.enabled) return;
     let snap;
     try { snap = getSnapshot(); } catch (e) { return; }
@@ -95,7 +112,7 @@ class Persistence {
     if (!this.enabled) return;
     for (const [roomId, entry] of this._pending) {
       clearTimeout(entry.timer);
-      this._writeNow(roomId, entry.getSnapshot);
+      this.writeNow(roomId, entry.getSnapshot);
     }
     this._pending.clear();
   }

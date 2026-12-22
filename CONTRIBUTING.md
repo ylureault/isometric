@@ -68,11 +68,11 @@ Ouvrez **[http://localhost:3000](http://localhost:3000)** dans un navigateur ré
 
 ## Lancer les tests
 
-Toute contribution doit garder la suite de tests **au vert** (289 tests).
+Toute contribution doit garder la suite de tests **au vert**.
 
 ```bash
 npm test               # lance toute la suite Jest
-npm run test:gherkin   # lance les scénarios Gherkin
+npm run test:e2e       # parcours réels dans un navigateur (voir tests/e2e/README.md)
 ```
 
 - Ajoutez des tests pour tout **nouveau comportement** ou **correctif** (les tests vivent dans `tests/`).
@@ -82,7 +82,7 @@ npm run test:gherkin   # lance les scénarios Gherkin
 
 ## Style de code
 
-- **Vanilla JavaScript, pas de framework.** Le client est en JS pur + Canvas 2D ; le serveur en Node.js + Express + Socket.io. Merci de ne pas introduire de dépendance lourde sans en discuter au préalable.
+- **Vanilla JavaScript, pas de framework.** Le client est en modules JavaScript natifs, avec Three.js pour la 3D ; le serveur en Node.js + Express + Socket.io. Merci de ne pas introduire de dépendance lourde sans en discuter au préalable.
 - **Indentation : 2 espaces** (pas de tabulations).
 - Restez cohérent·e avec le style existant des fichiers que vous modifiez.
 - Préférez des noms explicites et du code lisible aux astuces obscures.

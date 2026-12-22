@@ -1,346 +1,157 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Espace Collaboratif Insuffle</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%235b6cff'/%3E%3Cpolygon points='50,30 74,44 50,58 26,44' fill='%23fff' opacity='.92'/%3E%3Cpolygon points='50,58 74,44 74,56 50,70' fill='%23cdd5ff'/%3E%3Cpolygon points='50,58 26,44 26,56 50,70' fill='%23b3bdf7'/%3E%3C/svg%3E">
-  <meta name="description" content="Espace collaboratif isométrique pour réunions, ateliers et séminaires. Sans inscription — un lien unique à partager. Audio par proximité, tableaux, partage d'écran.">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Insuffle — Espace Collaboratif isométrique">
-  <meta property="og:description" content="Réunions et ateliers dans un espace vivant : on s'y déplace, on s'y regroupe, on s'y parle. Sans inscription.">
-  <meta property="og:image" content="https://meet.insuffle.com/client/assets/preview.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2.0.0">
-  <style>
-    .mobile-block { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:linear-gradient(160deg,#5b6cff 0%,#3a3f8f 100%); z-index:99999; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px; color:#fff; font-family:'Segoe UI',sans-serif; }
-    .mobile-block h1 { font-size:2rem; margin-bottom:16px; }
-    .mobile-block p { font-size:1.1rem; opacity:0.85; max-width:400px; line-height:1.5; }
-    .mobile-block .mobile-icon { font-size:4rem; margin-bottom:20px; }
-    .mobile-block a { color:#fff; text-decoration:underline; margin-top:20px; display:inline-block; }
-    @media (max-width: 900px), (pointer: coarse) and (max-width: 1024px) {
-      .mobile-block { display:flex !important; }
-      body > *:not(.mobile-block) { display:none !important; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Insuffle Espace : la salle en 3D où l'on se parle en s'approchant</title>
+<meta name="description" content="Réunissez votre équipe dans une salle en 3D. On marche, on s'approche, on se parle. Tableaux, écran partagé, formats de facilitation. Sans compte.">
+<link rel="canonical" href="{{ORIGIN}}/">
+<meta name="theme-color" content="#02040a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Insuffle">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="À distance, mais dans la même pièce">
+<meta property="og:description" content="Une salle en 3D où l'on se parle en s'approchant. Pas de compte, rien à installer.">
+<meta property="og:url" content="{{ORIGIN}}/">
+<meta property="og:image" content="{{ORIGIN}}/client/img/apercu.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{BASE}}/client/img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="{{BASE}}/client/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{BASE}}/client/fonts/poppins-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{BASE}}/client/css/base.css">
+<link rel="stylesheet" href="{{BASE}}/client/css/landing.css">
+<link rel="modulepreload" href="{{BASE}}/client/vendor/three/three.module.min.js">
+<script type="importmap">{"imports":{"three":"{{BASE}}/client/vendor/three/three.module.min.js"}}</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"Organization","@id":"https://www.insuffle.com/#org","name":"Insuffle","url":"https://www.insuffle.com/","founder":{"@type":"Person","name":"Yoan Lureault"}},
+{"@type":"WebApplication","name":"Insuffle Espace","url":"{{ORIGIN}}/","applicationCategory":"BusinessApplication","operatingSystem":"Navigateur web","inLanguage":"fr","publisher":{"@id":"https://www.insuffle.com/#org"},"description":"Une salle de réunion en 3D où l'on se parle en s'approchant, avec tableaux, écran partagé et formats de facilitation."},
+{"@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Faut-il créer un compte ?","acceptedAnswer":{"@type":"Answer","text":"Non. Les invités cliquent sur le lien, donnent un prénom et entrent. Seule la personne qui ouvre une salle a besoin d'un code de création."}},
+{"@type":"Question","name":"Où trouver un code de création ?","acceptedAnswer":{"@type":"Answer","text":"Chez nous. Écrivez-nous depuis insuffle.com, on vous répond."}},
+{"@type":"Question","name":"On peut être combien ?","acceptedAnswer":{"@type":"Answer","text":"Jusqu'à 50 dans une salle. L'intérêt, c'est de se répartir : plusieurs conversations vivent en même temps, sans se gêner."}},
+{"@type":"Question","name":"Ça marche sur un téléphone ?","acceptedAnswer":{"@type":"Answer","text":"Oui. On touche le sol pour marcher et on parle. Pour partager un écran ou animer, prenez un ordinateur."}},
+{"@type":"Question","name":"Je retrouve ma salle plus tard ?","acceptedAnswer":{"@type":"Answer","text":"Oui, avec le même lien. Les meubles, les tableaux, les notes et la discussion écrite sont restés en place."}},
+{"@type":"Question","name":"Qui peut entrer dans ma salle ?","acceptedAnswer":{"@type":"Answer","text":"Les personnes qui ont le lien. Vous pouvez ajouter un mot de passe, verrouiller l'entrée une fois tout le monde arrivé, ou faire sortir quelqu'un."}},
+{"@type":"Question","name":"Les conversations sont-elles enregistrées ?","acceptedAnswer":{"@type":"Answer","text":"Non. La voix, la caméra et l'écran passent en direct entre les participants. Rien n'est enregistré. Seuls restent les tableaux, les notes, les messages écrits et le plan de la salle."}}
+]}]}
+</script>
 </head>
-<body>
-  <div class="mobile-block">
-    <div class="mobile-icon">💻</div>
-    <h1>Version ordinateur uniquement</h1>
-    <p>L'Espace Collaboratif Insuffle nécessite un ordinateur avec un écran large. Veuillez vous connecter depuis un ordinateur.</p>
-    <a href="https://www.insuffle.com">Retour sur insuffle.com</a>
+<body class="home" data-base="{{BASE}}">
+<a class="skip" href="#creer">Aller à la création d'une salle</a>
+
+<section id="hero" data-sky="jour">
+  <div id="scene" data-sky="jour"><img class="fallback" src="{{BASE}}/client/img/scenes/salle.jpg" alt="" width="1600" height="1000"></div>
+  <header>
+    <a class="logo" href="/" aria-label="Insuffle, accueil"><img src="{{BASE}}/client/img/logo.png" alt="Insuffle" width="112" height="56"></a>
+    <nav aria-label="Sections"><a href="#voix">La voix</a><a href="#formats">Les formats</a><a href="#outils">Les outils</a><a href="#questions">Questions</a></nav>
+    <a class="btn primary" href="#creer">Créer une salle</a>
+  </header>
+  <div class="pitch">
+    <h1>À distance, mais dans la <span class="hl">MÊME PIÈCE.</span></h1>
+    <p>Une salle en 3D, dans votre navigateur. Vous marchez vers quelqu'un, vous vous parlez. Vous vous éloignez, sa voix baisse. Comme en vrai.</p>
+    <div class="go"><a class="btn primary big" href="#creer">Créer une salle</a>
+      <form class="join" novalidate><label class="sr" for="code-hero">Code d'invitation</label><input id="code-hero" name="code" type="text" placeholder="Code d'invitation" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn" type="submit">Rejoindre</button><p class="err" role="alert" hidden></p></form></div>
+    <p class="sure">Pas de compte. Rien à installer. Un lien à envoyer.</p>
   </div>
-  <div class="landing-container" id="landing">
-    <div class="landing-hero">
-      <img src="https://www.insuffle.com/wp-content/uploads/2025/04/cropped-logo-insuffle-v2-1.png" alt="Insuffle" class="insuffle-logo">
-      <h1 class="hero-title">Votre espace d'équipe,<br><span class="hero-grad">vivant et isométrique</span></h1>
-      <p class="hero-sub">Réunions, ateliers et séminaires dans un espace où l'on se déplace, se regroupe et se parle naturellement. Sans inscription — un lien unique à partager.</p>
-    </div>
-
-    <div class="landing-cols">
-    <div class="landing-card">
-      <div class="form-group">
-        <label for="create-code">Code de création</label>
-        <input type="text" id="create-code" placeholder="Votre clé de création" autocomplete="off" spellcheck="false">
-        <div class="code-hint" id="code-hint">Pas encore de clé ? <a href="https://www.insuffle.com/contactez-nous/" target="_blank" rel="noopener">Contactez-nous pour l'obtenir</a>.</div>
-      </div>
-      <div class="form-group">
-        <label for="room-name">Nom de la salle</label>
-        <input type="text" id="room-name" placeholder="Ma réunion d'équipe" maxlength="50">
-        <span class="error-message" id="error-name">Veuillez saisir un nom pour votre salle</span>
-      </div>
-
-      <div class="form-group">
-        <label for="environment">Environnement / Format</label>
-        <select id="environment">
-          <optgroup label="Espaces de travail">
-            <option value="bureau">Bureau</option>
-            <option value="open-space" selected>Open Space</option>
-            <option value="salle-de-conference">Salle de Conférence</option>
-            <option value="coworking">Espace Coworking (zones numérotées)</option>
-          </optgroup>
-          <optgroup label="Formats de facilitation">
-            <option value="world-cafe">World Café</option>
-            <option value="forum-ouvert">Forum Ouvert</option>
-            <option value="cercle">Cercle (codéveloppement)</option>
-            <option value="fishbowl">Fishbowl (bocal à débat)</option>
-            <option value="1-2-4-all">1-2-4-Tous (Liberating Structures)</option>
-          </optgroup>
-        </select>
-        <div class="env-preview-desc" id="env-preview-desc">Espace ouvert avec postes de travail et zones de réunion</div>
-      </div>
-
-      <div class="form-group">
-        <label for="grid-size">Taille de la grille</label>
-        <input type="range" id="grid-size" min="10" max="100" value="20" step="5">
-        <div class="grid-size-display"><span id="grid-size-value">20</span> x <span id="grid-size-value2">20</span></div>
-      </div>
-
-      <button class="btn btn-primary join-btn" id="btn-create">Créer la salle</button>
-      <span class="error-message" id="error-create" style="text-align:center;"></span>
-
-      <div class="landing-divider">Ou rejoindre une salle</div>
-      <div class="form-group">
-        <input type="text" id="room-id-input" placeholder="Identifiant de la salle" aria-label="Identifiant de la salle à rejoindre">
-      </div>
-      <div id="join-room-info" style="display:none;font-size:0.8rem;color:var(--muted);font-weight:600;"></div>
-      <button class="btn btn-secondary" id="btn-join">Rejoindre</button>
-      <div class="recent-rooms" id="recent-rooms" style="display:none;"><span class="recent-label">Récentes :</span></div>
-    </div>
-
-    <figure class="landing-preview" aria-label="Aperçu de l'espace collaboratif">
-      <img src="assets/preview.png?v=2.0.0" alt="Aperçu d'une salle : avatars, bureaux, tableau blanc et chat" loading="lazy">
-      <figcaption><span class="live-dot"></span> Salle en direct — audio par proximité, tableaux, partage d'écran</figcaption>
-    </figure>
-    </div><!-- /landing-cols -->
-
-    <!-- #48 Feature highlights -->
-    <div class="landing-features">
-      <div class="landing-feature">
-        <span class="landing-feature-icon">🎙</span>
-        <span class="landing-feature-text">Audio spatial par proximite</span>
-      </div>
-      <div class="landing-feature">
-        <span class="landing-feature-icon">📋</span>
-        <span class="landing-feature-text">Tableaux collaboratifs</span>
-      </div>
-      <div class="landing-feature">
-        <span class="landing-feature-icon">🗳</span>
-        <span class="landing-feature-text">Votes et minuteurs</span>
-      </div>
-      <div class="landing-feature">
-        <span class="landing-feature-icon">🖥</span>
-        <span class="landing-feature-text">Partage d'ecran</span>
-      </div>
-    </div>
-
-    <!-- #23 Server status -->
-    <div id="server-status" style="margin-top: 4px; font-size: 0.75rem; color: var(--muted); font-weight: 600;">
-      <span id="server-status-dot" style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#999;margin-right:4px;vertical-align:middle;"></span>
-      <span id="server-status-text">Verification du serveur...</span>
-    </div>
-
-    <!-- #49 Footer -->
-    <div class="landing-footer">Made with &#10084;&#65039; by <a href="https://www.insuffle.com" target="_blank">Insuffle</a></div>
+  <div class="scene-bar">
+    <p id="hear" aria-live="off"><i></i><span>Personne à portée. Approchez-vous.</span></p>
+    <p class="tryit">Le personnage en jaune, c'est vous. <b class="mouse">Cliquez au sol pour marcher.</b><b class="finger">Touchez le sol pour marcher.</b></p>
+    <div id="skies" role="group" aria-label="Lumière de la salle"><button type="button" data-sky="jour" title="Jour"><i></i><span class="sr">Jour</span></button><button type="button" data-sky="nature" title="Nature"><i></i><span class="sr">Nature</span></button><button type="button" data-sky="festif" title="Festif"><i></i><span class="sr">Festif</span></button><button type="button" data-sky="nuit" title="Nuit"><i></i><span class="sr">Nuit</span></button></div>
   </div>
+</section>
 
-  <script src="../shared/constants.js?v=2.0.0"></script>
-  <script src="js/themes.js?v=2.0.0"></script>
-  <script>
-    // Continuité d'ambiance : on retrouve le thème choisi en salle
-    if (typeof Themes !== 'undefined') Themes.restore();
+<main>
+<section id="rooms" hidden><div class="wrap"><h2>Vos salles</h2><div id="rooms-list"></div></div></section>
 
-    const gridSizeInput = document.getElementById('grid-size');
-    const gridSizeValue = document.getElementById('grid-size-value');
-    const gridSizeValue2 = document.getElementById('grid-size-value2');
+<section class="say"><div class="wrap rise">
+  <h2>La visio, c'est une file d'attente. Ici, on <span class="hl r">CIRCULE.</span></h2>
+  <p>En visio, une personne parle et vingt attendent leur tour. Dans une vraie salle, cinq conversations vivent en même temps. Le travail se fait là. Dans les petits groupes, près de la machine à café, au pied du paperboard.</p>
+  <p>On a remis cette salle en ligne.</p>
+</div></section>
 
-    gridSizeInput.addEventListener('input', () => {
-      gridSizeValue.textContent = gridSizeInput.value;
-      gridSizeValue2.textContent = gridSizeInput.value;
-    });
+<section id="voix"><div class="wrap">
+  <h2 class="rise">La voix suit la <span class="hl">DISTANCE.</span></h2>
+  <div class="four">
+    <figure class="rise"><img src="{{BASE}}/client/img/scenes/approche.jpg" alt="Trois personnages discutent debout, entourés d'un cercle jaune au sol" width="960" height="720" loading="lazy"><figcaption><h3>Vous vous approchez</h3><p>La conversation s'ouvre toute seule. Un cercle au sol montre qui vous entend. À deux, à trois, à dix.</p></figcaption></figure>
+    <figure class="rise"><img src="{{BASE}}/client/img/scenes/table.jpg" alt="Un groupe assis autour d'une table" width="960" height="720" loading="lazy"><figcaption><h3>Vous vous asseyez</h3><p>Autour de la table, on s'entend d'un bout à l'autre. La table d'à côté mène sa propre discussion.</p></figcaption></figure>
+    <figure class="rise"><img src="{{BASE}}/client/img/scenes/vitree.jpg" alt="Une salle vitrée fermée avec des personnages à l'intérieur" width="960" height="720" loading="lazy"><figcaption><h3>Vous fermez la porte</h3><p>Dans une salle vitrée, rien ne sort et rien n'entre. Pour ce qui se dit à trois.</p></figcaption></figure>
+    <figure class="rise"><img src="{{BASE}}/client/img/scenes/estrade.jpg" alt="Une personne sur l'estrade parle devant un public" width="960" height="720" loading="lazy"><figcaption><h3>Vous montez sur l'estrade</h3><p>Toute la salle vous entend. Vous redescendez, les groupes reprennent.</p></figcaption></figure>
+  </div>
+</div></section>
 
-    // #9 Environment preview descriptions
-    const envDescriptions = {
-      'bureau': 'Espace classique avec bureaux individuels et salle de réunion',
-      'open-space': 'Espace ouvert avec postes de travail et zones de réunion',
-      'salle-de-conference': 'Grande salle équipée pour les présentations et conférences',
-      'coworking': 'Espace modulable avec zones numérotées pour le travail collaboratif',
-      'world-cafe': 'Petites tables rondes avec paperboard — conversations qui essaiment',
-      'forum-ouvert': 'Grand cercle d\'ouverture et zones de thèmes en marché des idées',
-      'cercle': 'Cercle de parole resserré autour d\'un paperboard — codir, codév, rétro',
-      'fishbowl': 'Cercle intérieur qui débat, cercle extérieur qui écoute — une chaise libre pour entrer',
-      '1-2-4-all': 'Réflexion solo, duos, quatuors, puis tous ensemble — zones progressives',
-    };
-    const envSelect = document.getElementById('environment');
-    const envDesc = document.getElementById('env-preview-desc');
-    envSelect.addEventListener('change', () => {
-      envDesc.textContent = envDescriptions[envSelect.value] || '';
-    });
+<section id="formats"><div class="wrap">
+  <h2 class="rise">Le format change. La salle <span class="hl r">AUSSI.</span></h2>
+  <p class="lead rise">Neuf plans, montés et prêts. Un clic pour partir avec l'un d'eux. Ensuite vous déplacez ce que vous voulez.</p>
+  <div class="plans">
+    <a class="rise" href="#creer" data-plan="open-space"><img src="{{BASE}}/client/img/plans/open-space.jpg" alt="" width="880" height="600" loading="lazy"><strong>Open space</strong><span>Une estrade, un salon, une salle fermée. Pour se retrouver et bosser.</span></a>
+    <a class="rise" href="#creer" data-plan="world-cafe"><img src="{{BASE}}/client/img/plans/world-cafe.jpg" alt="" width="880" height="600" loading="lazy"><strong>World café</strong><span>De petites tables, chacune son paperboard. Les idées passent de l'une à l'autre.</span></a>
+    <a class="rise" href="#creer" data-plan="fishbowl"><img src="{{BASE}}/client/img/plans/fishbowl.jpg" alt="" width="880" height="600" loading="lazy"><strong>Fishbowl</strong><span>Cinq chaises débattent, les autres écoutent. Une chaise reste libre.</span></a>
+    <a class="rise" href="#creer" data-plan="forum-ouvert"><img src="{{BASE}}/client/img/plans/forum-ouvert.jpg" alt="" width="880" height="600" loading="lazy"><strong>Forum ouvert</strong><span>Le grand cercle, la place du marché, un coin par sujet.</span></a>
+    <a class="rise" href="#creer" data-plan="1-2-4-all"><img src="{{BASE}}/client/img/plans/1-2-4-all.jpg" alt="" width="880" height="600" loading="lazy"><strong>1-2-4-Tous</strong><span>Seul, à deux, à quatre, puis tous. Un coin pour chaque temps.</span></a>
+    <a class="rise" href="#creer" data-plan="cercle"><img src="{{BASE}}/client/img/plans/cercle.jpg" alt="" width="880" height="600" loading="lazy"><strong>Cercle</strong><span>Un cercle resserré, un paperboard. Codév, rétro, CODIR.</span></a>
+    <a class="rise" href="#creer" data-plan="salle-de-conference"><img src="{{BASE}}/client/img/plans/salle-de-conference.jpg" alt="" width="880" height="600" loading="lazy"><strong>Conférence</strong><span>Une estrade, un public. Celui qui monte parle à toute la salle.</span></a>
+    <a class="rise" href="#creer" data-plan="coworking"><img src="{{BASE}}/client/img/plans/coworking.jpg" alt="" width="880" height="600" loading="lazy"><strong>Coworking</strong><span>Quatre ambiances dans une salle. On circule, on se croise.</span></a>
+    <a class="rise" href="#creer" data-plan="bureau"><img src="{{BASE}}/client/img/plans/bureau.jpg" alt="" width="880" height="600" loading="lazy"><strong>Bureau</strong><span>Des postes de travail et un coin réunion. Pour bosser côte à côte.</span></a>
+  </div>
+</div></section>
 
-    // #5 Show participant count when typing a room ID
-    const roomIdInput = document.getElementById('room-id-input');
-    const joinRoomInfo = document.getElementById('join-room-info');
-    let roomInfoTimeout = null;
-    roomIdInput.addEventListener('input', () => {
-      clearTimeout(roomInfoTimeout);
-      const rid = parseRoomId(roomIdInput.value.trim());
-      if (rid.length > 3) {
-        roomInfoTimeout = setTimeout(() => {
-          fetch('/api/rooms/' + encodeURIComponent(rid)).then(r => r.ok ? r.json() : null).then(info => {
-            if (info) {
-              joinRoomInfo.innerHTML = '\u2705 <strong>' + info.name + '</strong> \u2014 ' + info.participantCount + '/' + info.maxParticipants + ' participants';
-              joinRoomInfo.style.display = 'block';
-            } else {
-              joinRoomInfo.style.display = 'none';
-            }
-          }).catch(() => { joinRoomInfo.style.display = 'none'; });
-        }, 500);
-      } else {
-        joinRoomInfo.style.display = 'none';
-      }
-    });
+<section id="outils"><div class="wrap">
+  <h2 class="rise">Ce que vous mettriez dans la <span class="hl">VRAIE SALLE.</span></h2>
+  <div class="tools">
+    <figure class="rise wide"><img src="{{BASE}}/client/img/scenes/tableau.jpg" alt="Un mur de post-it rempli à plusieurs, avec une matrice forces, faiblesses, opportunités, menaces" width="1200" height="760" loading="lazy"><figcaption><h3>Des tableaux, autant que vous voulez</h3><p>Post-it, dessin, modèles prêts à remplir. On écrit à plusieurs, on vote avec des gommettes. Le tableau est aussi dans la salle : on voit de loin ce que le groupe d'à côté produit.</p></figcaption></figure>
+    <figure class="rise wide"><img src="{{BASE}}/client/img/scenes/ecran.jpg" alt="Un écran partagé affiché sur l'écran de la salle, au-dessus de l'estrade" width="1200" height="760" loading="lazy"><figcaption><h3>Votre écran, dans la salle</h3><p>Vous partagez, il s'allume sur l'estrade ou au-dessus de votre table. Chacun le regarde de sa place, ou l'ouvre en grand d'un clic.</p></figcaption></figure>
+    <div class="rise"><h3>De quoi animer</h3><p>Minuteur, vote, tirage au sort, sous-groupes, tour de parole. Vous lancez, tout le monde suit.</p></div>
+    <div class="rise"><h3>Une salle à votre main</h3><p>Vous glissez les meubles, vous dessinez les espaces, vous réglez la portée de la voix.</p></div>
+    <div class="rise"><h3>Un jeu pour se réveiller</h3><p>Gendarmes et voleurs, deux minutes, dans la salle. À sortir après le déjeuner.</p></div>
+    <div class="rise"><h3>Une salle qui se souvient</h3><p>Revenez dans deux semaines avec le même lien. Les post-it, les meubles et les notes n'ont pas bougé.</p></div>
+  </div>
+</div></section>
 
-    // Server status check
-    fetch('/api/rooms/health-check').then(r => {
-      const dot = document.getElementById('server-status-dot');
-      const txt = document.getElementById('server-status-text');
-      if (r.ok) { dot.style.background = '#2ecc71'; txt.textContent = 'Serveur en ligne'; }
-      else { dot.style.background = '#e74c3c'; txt.textContent = 'Serveur indisponible'; }
-    }).catch(() => {
-      const dot = document.getElementById('server-status-dot');
-      const txt = document.getElementById('server-status-text');
-      dot.style.background = '#e74c3c'; txt.textContent = 'Serveur injoignable';
-    });
+<section id="creer"><div class="wrap">
+  <h2 class="rise">Ouvrez la <span class="hl r">PORTE.</span></h2>
+  <div class="open">
+    <form id="create" novalidate>
+      <label class="field"><span>Nom de la salle</span><input name="name" type="text" maxlength="60" placeholder="L'atelier du lundi" autocomplete="off"></label>
+      <div class="two">
+        <label class="field"><span>Plan de départ</span><select name="environment"></select></label>
+        <label class="field"><span>Taille</span><select name="gridSize"><option value="16">Petite, pour une équipe</option><option value="20" selected>Moyenne, pour un atelier</option><option value="28">Grande, pour un séminaire</option><option value="40">Très grande, pour tout le monde</option></select></label>
+      </div>
+      <label class="field"><span>Code de création</span><input name="code" type="text" placeholder="Celui qu'on vous a envoyé" autocomplete="off" autocapitalize="none" spellcheck="false"><small>Pas encore de code ? <a href="https://www.insuffle.com/contactez-nous/" target="_blank" rel="noopener">Écrivez-nous</a>, on vous en donne un.</small></label>
+      <details><summary>Ajouter un mot de passe</summary><label class="field"><span class="sr">Mot de passe</span><input name="password" type="text" maxlength="60" placeholder="Demandé à l'entrée" autocomplete="off"></label></details>
+      <p class="err" id="create-err" role="alert" hidden></p>
+      <button class="btn primary big" type="submit">Ouvrir la salle</button>
+    </form>
+    <figure><img id="plan-shot" src="{{BASE}}/client/img/plans/open-space.jpg" alt="" width="880" height="600"><figcaption id="plan-hint"></figcaption></figure>
+  </div>
+  <div class="invited"><div><h3>On vous a invité ?</h3><p>Le lien suffit. Sinon, tapez le code à six caractères.</p></div>
+    <form class="join" novalidate><label class="sr" for="code-low">Code ou lien d'invitation</label><input id="code-low" name="code" type="text" placeholder="Code ou lien" autocomplete="off" spellcheck="false"><button class="btn" type="submit">Rejoindre</button><p class="err" role="alert" hidden></p></form></div>
+</div></section>
 
-    const createBtn = document.getElementById('btn-create');
-    const joinBtn = document.getElementById('btn-join');
+<section id="questions"><div class="wrap narrow">
+  <h2 class="rise">Avant de vous <span class="hl">LANCER.</span></h2>
+  <details><summary>Faut-il créer un compte ?</summary><p>Non. Les invités cliquent sur le lien, donnent un prénom et entrent. Seule la personne qui ouvre une salle a besoin d'un code de création.</p></details>
+  <details><summary>Où trouver un code de création ?</summary><p>Chez nous. <a href="https://www.insuffle.com/contactez-nous/" target="_blank" rel="noopener">Écrivez-nous depuis insuffle.com</a>, on vous répond.</p></details>
+  <details><summary>On peut être combien ?</summary><p>Jusqu'à 50 dans une salle. L'intérêt, c'est de se répartir : plusieurs conversations vivent en même temps, sans se gêner.</p></details>
+  <details><summary>Ça marche sur un téléphone ?</summary><p>Oui. On touche le sol pour marcher et on parle. Pour partager un écran ou animer, prenez un ordinateur.</p></details>
+  <details><summary>Je retrouve ma salle plus tard ?</summary><p>Oui, avec le même lien. Les meubles, les tableaux, les notes et la discussion écrite sont restés en place.</p></details>
+  <details><summary>Qui peut entrer dans ma salle ?</summary><p>Les personnes qui ont le lien. Vous pouvez ajouter un mot de passe, verrouiller l'entrée une fois tout le monde arrivé, ou faire sortir quelqu'un.</p></details>
+  <details><summary>Les conversations sont-elles enregistrées ?</summary><p>Non. La voix, la caméra et l'écran passent en direct entre les participants. Rien n'est enregistré. Seuls restent les tableaux, les notes, les messages écrits et le plan de la salle.</p></details>
+</div></section>
+</main>
 
-    createBtn.addEventListener('click', async () => {
-      const name = document.getElementById('room-name').value.trim();
-      const errorEl = document.getElementById('error-name');
-      const errorCreate = document.getElementById('error-create');
+<footer><div class="wrap">
+  <img src="{{BASE}}/client/img/logo.png" alt="Insuffle" width="120" height="60" loading="lazy">
+  <p>Insuffle fait de la facilitation. Cette salle reprend en ligne ce qu'on fait dans les vraies.</p>
+  <nav aria-label="Liens"><a href="https://www.insuffle.com/" target="_blank" rel="noopener">insuffle.com</a><a href="https://www.insuffle.com/contactez-nous/" target="_blank" rel="noopener">Nous écrire</a><a href="#creer">Créer une salle</a></nav>
+</div></footer>
 
-      if (!name) {
-        errorEl.style.display = 'block';
-        document.getElementById('room-name').focus();
-        return;
-      }
-      errorEl.style.display = 'none';
-      errorCreate.style.display = 'none';
-
-      // Show loading state
-      createBtn.classList.add('btn-loading');
-      createBtn.disabled = true;
-
-      const env = document.getElementById('environment').value;
-      const size = parseInt(gridSizeInput.value);
-      const code = (document.getElementById('create-code').value || '').trim();
-
-      if (!code) {
-        errorCreate.innerHTML = 'Un code de création est requis. <a href="https://www.insuffle.com/contactez-nous/" target="_blank" rel="noopener">Contactez-nous pour obtenir votre clé</a>.';
-        errorCreate.style.display = 'block';
-        createBtn.classList.remove('btn-loading');
-        createBtn.disabled = false;
-        document.getElementById('create-code').focus();
-        return;
-      }
-
-      try {
-        const resp = await fetch('/api/rooms', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, environment: env, gridSize: size, code }),
-        });
-
-        const data = await resp.json();
-
-        if (!resp.ok) {
-          if (data.error === 'invalid_code') {
-            errorCreate.innerHTML = 'Code de création invalide. <a href="https://www.insuffle.com/contactez-nous/" target="_blank" rel="noopener">Contactez-nous pour obtenir une clé valide</a>.';
-          } else {
-            errorCreate.textContent = data.error || 'Impossible de créer la salle. Veuillez réessayer.';
-          }
-          errorCreate.style.display = 'block';
-          createBtn.classList.remove('btn-loading');
-          createBtn.disabled = false;
-          return;
-        }
-        // Remember the valid code so re-entering as creator works.
-        try { sessionStorage.setItem('insuffleCreateCode', code); } catch (e) {}
-
-        // Redirect to room with creator flag
-        const params = new URLSearchParams({
-          room: data.roomId,
-          name: name,
-          env: env,
-          size: size,
-          creator: 'true',
-        });
-        window.location.href = `room.html?${params.toString()}`;
-      } catch (err) {
-        errorCreate.textContent = 'Le serveur est injoignable. Vérifiez votre connexion et réessayez.';
-        errorCreate.style.display = 'block';
-        createBtn.classList.remove('btn-loading');
-        createBtn.disabled = false;
-      }
-    });
-
-    // Allow Enter key on room name to create
-    document.getElementById('room-name').addEventListener('keydown', (e) => {
-      if (e.code === 'Enter') createBtn.click();
-    });
-
-    // Accepte un identifiant OU un lien complet collé (room=… ou /r/…)
-    function parseRoomId(raw) {
-      const m = raw.match(/[?&]room=([A-Za-z0-9_-]+)/) || raw.match(/\/r\/([A-Za-z0-9_-]+)/);
-      return m ? m[1] : raw;
-    }
-    joinBtn.addEventListener('click', () => {
-      const roomId = parseRoomId(document.getElementById('room-id-input').value.trim());
-      if (roomId) {
-        joinBtn.classList.add('btn-loading');
-        joinBtn.disabled = true;
-        window.location.href = `room.html?room=${encodeURIComponent(roomId)}`;
-      }
-    });
-
-    // Salles récentes (localStorage, remplies depuis la salle)
-    (function renderRecentRooms() {
-      let recent = [];
-      try { recent = JSON.parse(localStorage.getItem('insuffle_recent') || '[]'); } catch (e) {}
-      if (!recent.length) return;
-      const box = document.getElementById('recent-rooms');
-      box.style.display = 'flex';
-      recent.slice(0, 4).forEach((r) => {
-        const a = document.createElement('a');
-        a.className = 'recent-chip';
-        a.href = 'room.html?room=' + encodeURIComponent(r.id);
-        a.innerHTML = '<span class="rc-dot"></span>' + (r.name ? r.name.replace(/</g, '&lt;') : r.id);
-        box.appendChild(a);
-      });
-    })();
-
-    // Allow Enter key on room ID to join
-    document.getElementById('room-id-input').addEventListener('keydown', (e) => {
-      if (e.code === 'Enter') joinBtn.click();
-    });
-
-    // #23 Server status check
-    (function checkServerStatus() {
-      var dot = document.getElementById('server-status-dot');
-      var text = document.getElementById('server-status-text');
-      fetch('/api/rooms', { method: 'HEAD' }).then(function(r) {
-        if (r.ok || r.status === 405 || r.status === 404) {
-          dot.style.background = '#2ecc71';
-          text.textContent = 'Serveur en ligne';
-        } else {
-          dot.style.background = '#e74c3c';
-          text.textContent = 'Serveur indisponible';
-        }
-      }).catch(function() {
-        dot.style.background = '#e74c3c';
-        text.textContent = 'Serveur injoignable';
-      });
-    })();
-
-    // #26 Browser compatibility warnings
-    (function checkBrowserCompat() {
-      var warnings = [];
-      if (!window.RTCPeerConnection) warnings.push('WebRTC non supporte (audio impossible)');
-      if (!window.AudioContext && !window.webkitAudioContext) warnings.push('AudioContext non supporte');
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) warnings.push('getUserMedia non supporte (micro impossible)');
-      if (!window.WebSocket) warnings.push('WebSocket non supporte');
-      if (warnings.length > 0) {
-        var warnDiv = document.createElement('div');
-        warnDiv.style.cssText = 'margin-top:12px;padding:10px 16px;background:rgba(243,156,18,0.15);border:1px solid rgba(243,156,18,0.3);border-radius:8px;color:rgba(255,255,255,0.8);font-size:0.8rem;max-width:400px;text-align:center;';
-        warnDiv.innerHTML = '&#9888;&#65039; Compatibilite limitee : ' + warnings.join(', ') + '. Utilisez un navigateur recent (Chrome, Firefox, Edge).';
-        document.getElementById('landing').appendChild(warnDiv);
-      }
-    })();
-  </script>
+<script src="{{BASE}}/client/js/environments.js"></script>
+<script src="{{BASE}}/shared/constants.js"></script>
+<script src="{{BASE}}/shared/space.js"></script>
+<script>window.INSUFFLE = { Space: self.Space, Environments, CONSTANTS };</script>
+<script type="module" src="{{BASE}}/client/app/landing.js"></script>
 </body>
 </html>
