@@ -12,7 +12,9 @@ hero.dataset.sky = hour >= 7 && hour < 19 ? 'jour' : 'nuit'; scene.dataset.sky =
 let stage = null;
 const list = (n) => (n.length > 1 ? n.slice(0, -1).join(', ') + ' et ' + n[n.length - 1] : n[0]);
 const say = (names, solo) => { hear.classList.toggle('on', !!names.length); hear.lastElementChild.textContent = !names.length ? 'Personne à portée. Approchez-vous.' : solo ? list(names) + ' parle depuis l\'estrade. Toute la salle entend.' : 'Vous entendez ' + list(names) + '.'; };
-requestAnimationFrame(() => { stage = demo(scene, say); if (!stage) hero.classList.add('still'); window.INSUFFLE.demo = stage; paint(); });
+// La page d'abord, la 3D ensuite : on peut taper son code pendant qu'elle s'allume.
+const light = () => { stage = demo(scene, say); if (!stage) hero.classList.add('still'); window.INSUFFLE.demo = stage; paint(); };
+const soon = () => (window.requestIdleCallback ? requestIdleCallback(light, { timeout: 500 }) : setTimeout(light, 60)); if (document.readyState === 'complete') soon(); else addEventListener('load', soon);
 const paint = () => all('#skies button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sky === hero.dataset.sky));
 $('#skies').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || !stage) return; hero.dataset.sky = b.dataset.sky; stage.theme(b.dataset.sky); paint(); });
 

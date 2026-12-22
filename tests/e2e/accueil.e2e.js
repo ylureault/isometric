@@ -21,6 +21,7 @@ run('Accueil', async (b) => {
   const link = p.url(), code = await p.evaluate(() => INSUFFLE.app.S.room.inviteCode || INSUFFLE.app.S.room.code || '');
 
   await p.goto(b.url + '/'); await b.until('la salle est retrouvée à l\'accueil', p, () => !document.querySelector('#rooms').hidden && /Atelier du lundi/.test(document.querySelector('#rooms-list').textContent));
+  await p.close();
   const j = await b.open('/', { pseudo: 'Invité', context: { viewport: { width: 390, height: 780 } } });
   b.check('au téléphone, rien ne déborde', await j.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await j.fill('#code-hero', 'ZZZZZZ'); await j.press('#code-hero', 'Enter'); await b.until('code inconnu : on le dit', j, () => !document.querySelector('.go .err').hidden);

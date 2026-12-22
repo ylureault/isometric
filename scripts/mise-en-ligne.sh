@@ -69,20 +69,17 @@ main() {
   fi
 
   revenir() {
-    trap - ERR; dire "La nouvelle version ne répond pas. Je remets l'ancienne."
-    git checkout -q --detach "$old"; installer >/dev/null; redemarrer
+    set +e; dire "$1 Je remets l'ancienne version."
+    git checkout -q -f --detach "$old"; installer >/dev/null; redemarrer
     if repond '"ok"'; then dire "L'ancienne version tourne de nouveau."; else dire "L'ancienne version ne répond pas non plus : regardez les journaux ($manager, $name)."; fi
     exit 1
   }
-  trap revenir ERR
-
   dire "Installation"
-  git checkout -q -B "$branch" "origin/$branch"
-  installer
+  git checkout -q -B "$branch" "origin/$branch" || revenir "Impossible de passer sur la nouvelle version."
+  installer || revenir "L'installation a échoué."
   dire "Redémarrage ($manager)"
-  redemarrer
-  repond "\"version\":\"$(node -p 'require("./package.json").version')\"" || revenir
-  trap - ERR
+  redemarrer || revenir "Le redémarrage a échoué."
+  repond "\"version\":\"$(node -p 'require("./package.json").version')\"" || revenir "La nouvelle version ne répond pas."
   dire "C'est en ligne : $(curl -fsS "http://127.0.0.1:$port/health")"
 }
 main "$@"

@@ -111,11 +111,13 @@ Un hébergeur Node.js avec WebSockets, en HTTPS (sans HTTPS, pas de micro). Le d
 
 ### Mettre à jour
 
+Sur le serveur, depuis le dossier de l'application :
+
 ```bash
-git pull
-npm install
-# puis redémarrer le service (pm2 restart …, systemctl restart …)
+bash scripts/mise-en-ligne.sh            # ou : bash scripts/mise-en-ligne.sh nom-de-branche
 ```
+
+Le script repère pm2 ou systemd, sauvegarde les salles, installe, redémarre et vérifie. Si la nouvelle version ne répond pas, il remet l'ancienne.
 
 Les navigateurs prennent la nouvelle version tout seuls : chaque fichier porte l'empreinte de la version.
 

@@ -17,9 +17,9 @@ const ME = look(1, 1, '#ffde59', 0, 1, 'court');
 export function demo(host, onhear) {
   if (!supported()) return null;
   const canvas = el('canvas', { 'aria-hidden': 'true' }), tags = el('div.d-tags', { 'aria-hidden': 'true' }); host.append(canvas, tags);
-  let w; try { w = new World(canvas, { maxRatio: 1.75 }); } catch (e) { canvas.remove(); tags.remove(); return null; }
+  let w; try { w = new World(canvas, { maxRatio: 1.75 }); w.setQuality('auto'); } catch (e) { canvas.remove(); tags.remove(); return null; }
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, gs = 14, people = [];
-  let me = null, touched = false, wander = 3, heard = '';
+  let me = null, touched = false, awake = 0, wander = 3, heard = '';
 
   const theme = (id) => { w.setRoom({ environment: 'open-space', gridSize: gs, theme: { preset: id } }); host.style.setProperty('--sky', w.background()); host.dataset.sky = id; };
   theme(host.dataset.sky || 'jour'); w.setFurniture(Space.layout('open-space', gs));
@@ -44,7 +44,7 @@ export function demo(host, onhear) {
   canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   canvas.addEventListener('pointerup', (e) => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 9 || performance.now() - down.t > 600) return;
-    touched = true; host.classList.add('touched');
+    touched = true; host.classList.add('touched'); awake = performance.now() + 7000;
     const id = w.pickAvatar(e.clientX, e.clientY, me.id);
     if (id) return beside(me, byId.get(id));
     const q = w.ground(e.clientX, e.clientY); if (q.x < -1 || q.y < -1 || q.x > gs + 1 || q.y > gs + 1) return;
@@ -98,10 +98,13 @@ export function demo(host, onhear) {
   };
   frame(); Object.assign(w.cam, { x: gs / 2, z: gs / 2, view: w.cam.tview * 1.25 }); Object.assign(w.inset, { l: w.inset.tl, b: w.inset.tb });
 
-  let last = 0, seen = true, t = 0, raf = 0;
+  // Si la machine peine vraiment, la salle s'arrête sur image et ne repart que quand on y touche.
+  let last = 0, seen = true, t = 0, raf = 0, n = 0, beat = 0, frozen = false;
   const loop = (now) => {
     raf = requestAnimationFrame(loop); if (!seen || document.hidden) { last = now; return; }
-    const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; t += dt; frame(); tick(dt, t); w.render(dt, null);
+    if ((w.quality === 'low' && now - last < 32) || (frozen && now > awake)) return;
+    const real = (now - last) / 1000; if (++n > 4 && real < 4) beat = beat ? beat * 0.85 + real * 0.15 : real; if (n > 16 && !frozen && w.quality === 'low' && beat > 0.13) { frozen = true; host.classList.add('frozen'); }
+    const dt = Math.min(0.1, real || 0.016); last = now; t += dt; frame(); tick(dt, t); w.render(dt, null);
     // Les prénoms s'écartent quand deux personnes se touchent.
     const mini = w.scale < 30, put = []; for (const p of people) { const q = w.project(p.x, (p.a.state.h || 0) + (p.sit ? 1.52 : 1.86), p.y); p.sx = q.x; p.sy = q.y; p.tag.classList.toggle('mini', mini); }
     for (const p of people.slice().sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || b.sy - a.sy)) {
@@ -111,7 +114,7 @@ export function demo(host, onhear) {
     if (!host.classList.contains('live')) host.classList.add('live');
   };
   new IntersectionObserver((e) => { seen = e[0].isIntersecting; }, { rootMargin: '80px' }).observe(host);
-  raf = requestAnimationFrame(loop);
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(raf); host.classList.remove('live'); canvas.hidden = tags.hidden = true; });
-  return { theme, world: w, people, me };
+  let dead = false; w.warm().then(() => { if (!dead) raf = requestAnimationFrame(loop); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; cancelAnimationFrame(raf); host.classList.remove('live'); canvas.hidden = tags.hidden = true; });
+  return { theme: (id) => { awake = Math.max(awake, performance.now() + 600); theme(id); }, world: w, people, me };
 }

@@ -31,8 +31,10 @@ export function mount(canvas, layer) {
   game.overlay = new Overlay(layer, w);
   bindInput(canvas);
   w.setQuality(S.settings.quality); bus.on('settings', (s) => w.setQuality(s.quality));
-  let last = performance.now();
-  const frame = (now) => { requestAnimationFrame(frame); if (w.quality === 'low' && now - last < 30) return; const dt = Math.min(0.3, (now - last) / 1000); last = now; tick(dt); if (!document.hidden) draw(dt); };
+  // Les matières se préparent derrière le formulaire d'entrée, sans le bloquer.
+  let last = performance.now(), ready = false, warming = false;
+  const show = (dt) => { if (ready) draw(dt); else if (w.cfg && !warming) { warming = true; w.warm().then(() => { ready = true; }); } };
+  const frame = (now) => { requestAnimationFrame(frame); if (w.quality === 'low' && now - last < 30) return; const dt = Math.min(0.3, (now - last) / 1000); last = now; tick(dt); if (!document.hidden) show(dt); };
   requestAnimationFrame(frame);
   // Onglet caché : la voix et les positions continuent de vivre.
   setInterval(() => { const now = performance.now(); if (document.hidden && now - last > 180) { const dt = Math.min(0.5, (now - last) / 1000); last = now; tick(dt); } }, 200);

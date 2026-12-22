@@ -25,6 +25,8 @@ export class World {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     // Vérifier chaque shader bloque le démarrage : utile en développement, pas en ligne.
     this.renderer.debug.checkShaderErrors = location.hostname === 'localhost';
+    // Sans carte graphique (poste bridé, bureau à distance), on part léger d'emblée.
+    const gl = this.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'); this.software = /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
@@ -335,8 +337,9 @@ export class World {
   }
   // auto : s'adapte · high : toujours au mieux · low : léger, pour les machines modestes
   setQuality(q) {
+    if (q === 'auto' && (this.software || this.tired)) q = 'low';
     if (this.quality === q) return; this.quality = q; const low = q === 'low'; document.body.classList.toggle('lite', low); const max = Math.min(this.o.maxRatio, window.devicePixelRatio || 1);
-    this.ratio = low ? Math.min(max, 0.8) : max; this.slow = this.fast = 0; this.ceiling = 0; this._lowShadow = false;
+    this.ratio = low ? Math.min(max, this.software ? 0.55 : 0.8) : max; this.slow = this.fast = 0; this.ceiling = 0; this._lowShadow = false;
     this.renderer.shadowMap.autoUpdate = true; this.sun.castShadow = !low;
     // Matières simples en qualité légère, vraies matières sinon.
     const swap = (o) => { const n = solid({ transparent: o.transparent, opacity: o.opacity, depthWrite: o.depthWrite, emissive: o.emissive }, low); o.dispose(); return n; };
@@ -344,12 +347,14 @@ export class World {
     Avatar.quality(low); for (const a of this.avatars.values()) a.refreshMaterial();
     if (this.cfg) this.setRoom(this.cfg);
   }
+  // Prépare les matières sans bloquer la page ; à attendre avant la première image.
+  warm() { return this.renderer.compileAsync ? Promise.race([this.renderer.compileAsync(this.scene, this.camera).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]) : Promise.resolve(); }
   // Baisse la définition si la machine peine, la remonte quand elle respire.
   _adapt(dt) {
-    if (this.o.fixedRatio || dt > 0.25 || this.quality === 'high' || this.quality === 'low') return;
+    if (this.o.fixedRatio || dt > 1 || this.quality === 'high' || this.quality === 'low') return;
     const max = Math.min(this.o.maxRatio, window.devicePixelRatio || 1);
-    if (dt > 0.026) { this.slow++; this.fast = 0; } else if (dt < 0.0185) { this.fast++; this.slow = Math.max(0, this.slow - 1); }
-    if (this.slow > 45 && this.ratio > 0.7) { this.ratio = Math.max(0.7, this.ratio * 0.84); this.slow = 0; this.ceiling = this.ratio * 1.1; } else if (this.slow > 90 && this.renderer.shadowMap.enabled && this.ratio <= 0.71) { this.renderer.shadowMap.autoUpdate = false; this._lowShadow = true; this.slow = 0; } else if (this.fast > 600 && this.ratio < Math.min(max, this.ceiling || max)) { this.ratio = Math.min(max, this.ratio * 1.1); this.fast = 0; }
+    if (dt > 0.026) { this.slow += Math.min(6, dt / 0.026); this.fast = 0; } else if (dt < 0.0185) { this.fast++; this.slow = Math.max(0, this.slow - 1); }
+    if (this.slow > 45 && this.ratio > 0.7) { this.ratio = Math.max(0.7, this.ratio * 0.84); this.slow = 0; this.ceiling = this.ratio * 1.1; } else if (this.slow > 90 && this.renderer.shadowMap.enabled && this.ratio <= 0.71 && !this._lowShadow) { this.renderer.shadowMap.autoUpdate = false; this._lowShadow = true; this.slow = 0; } else if (this.slow > 150 && this._lowShadow && dt > 0.045) { this.tired = true; this.setQuality('low'); } else if (this.fast > 600 && this.ratio < Math.min(max, this.ceiling || max)) { this.ratio = Math.min(max, this.ratio * 1.1); this.fast = 0; }
   }
 
   render(dt, focus) {

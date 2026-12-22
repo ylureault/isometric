@@ -33,6 +33,5 @@ Il faut un hébergeur qui supporte **Node.js 18+** et les **WebSockets** (VPS, R
 Mise à jour sur le VPS :
 
 ```bash
-git pull && npm install
-# puis redémarrer le service (pm2 restart … ou systemctl restart …)
+bash scripts/mise-en-ligne.sh [branche]   # sauvegarde les salles, installe, redémarre, vérifie, revient en arrière si besoin
 ```
