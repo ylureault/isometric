@@ -35,3 +35,12 @@ Mise à jour sur le VPS :
 ```bash
 bash scripts/mise-en-ligne.sh [branche]   # sauvegarde les salles, installe, redémarre, vérifie, revient en arrière si besoin
 ```
+
+Depuis une session Claude ouverte sur l'ordinateur de la personne (son accès SSH suffit, le script trouve le site tout seul) :
+
+```bash
+B=nom-de-la-branche
+ssh -t COMPTE@SERVEUR "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/ylureault/isometric/$B/scripts/mise-en-ligne.sh)\" maj $B"
+```
+
+La branche doit être poussée avant. Depuis une session cloud, c'est impossible : le SSH sortant y est bloqué vers tous les serveurs. Après la mise en ligne, vérifier que `/health` affiche la bonne version.
