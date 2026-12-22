@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
-# Met à jour le site, à lancer sur le serveur depuis le dossier de l'application.
+# Met à jour le site, à lancer sur le serveur.
 #
 #   bash scripts/mise-en-ligne.sh [branche]
+#
+# Lancé hors du dossier de l'application, il cherche le site qui tourne. On peut
+# donc l'appeler sans rien télécharger avant :
+#
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/ylureault/isometric/BRANCHE/scripts/mise-en-ligne.sh)" maj BRANCHE
 #
 # Il repère comment le site tourne (pm2 ou systemd), sauvegarde les salles,
 # installe la branche, redémarre et vérifie. Si la nouvelle version ne répond
@@ -11,21 +16,38 @@ set -euo pipefail
 
 # Tout est dans une fonction : le fichier peut changer pendant qu'il s'exécute.
 main() {
-  local app branch pid="" port data manager="" name="" old keep p
+  local app="" branch pid="" port data manager="" name="" old keep p d public=https://github.com/ylureault/isometric.git
   dire() { printf '\n\033[1m%s\033[0m\n' "$*"; }
   stop() { printf '\n\033[31m%s\033[0m\nRien n'"'"'a été modifié.\n' "$*" >&2; exit 1; }
 
-  app=$(pwd -P)
-  [ -f "$app/server/index.js" ] || stop "Lancez cette commande depuis le dossier de l'application."
-  git rev-parse --git-dir >/dev/null 2>&1 || stop "Ce dossier n'est pas un dépôt git : la mise à jour doit se faire autrement."
+  # Ce qu'il faut savoir du serveur pour comprendre un refus. Ne lit rien de secret.
+  etat() {
+    printf '\nCompte : %s\n' "$(id -un)" >&2
+    for p in $(pgrep -f 'index\.js' || true); do
+      case "$(cat "/proc/$p/comm" 2>/dev/null)" in bash|sh|sudo|ssh*) continue ;; esac
+      printf 'Processus %s, compte %s, service %s, dossier %s\n' "$p" "$(ps -o user= -p "$p" | tr -d ' ')" "$(ps -o unit= -p "$p" 2>/dev/null | tr -d ' ')" "$(readlink "/proc/$p/cwd" 2>/dev/null || echo illisible)" >&2
+    done
+  }
+
+  # Le site qui tourne en ce moment : dans ce dossier, sinon là où il est.
+  [ -f server/index.js ] && app=$(pwd -P)
+  for p in $(pgrep -f 'index\.js' || true); do
+    case "$(cat "/proc/$p/comm" 2>/dev/null)" in bash|sh|sudo|ssh*) continue ;; esac
+    d=$(readlink -f "/proc/$p/cwd" 2>/dev/null) || continue
+    [ "$(basename "$d")" = server ] && d=$(dirname "$d")
+    if [ -n "$app" ]; then [ "$d" = "$app" ] || continue
+    else [ -f "$d/server/index.js" ] && [ -f "$d/shared/constants.js" ] || continue; fi
+    app=$d; pid=$p; break
+  done
+  [ -n "$pid" ] || { etat; stop "Je ne trouve pas le site en marche. Essayez avec le compte qui l'a lancé."; }
+  cd "$app"; dire "Site trouvé dans $app"
+  # Le même Node que le site, même si le terminal n'en connaît aucun (nvm).
+  d=$(dirname "$(readlink -f "/proc/$pid/exe")"); [ -x "$d/node" ] && PATH="$d:$PATH"
+  [ -d .git ] || { etat; stop "Ce dossier n'est pas un dépôt git : la mise à jour doit se faire autrement."; }
+  git rev-parse --git-dir >/dev/null 2>&1 || { etat; stop "Git refuse ce dossier : il appartient à $(stat -c %U .). Relancez avec ce compte."; }
   branch=${1:-$(git rev-parse --abbrev-ref HEAD)}
   node -e 'process.exit(+process.versions.node.split(".")[0] >= 18 ? 0 : 1)' || stop "Il faut Node.js 18 ou plus (ici : $(node -v))."
 
-  # Le site qui tourne en ce moment, dans ce dossier.
-  for p in $(pgrep -f 'server/index\.js' || true); do
-    [ "$(readlink -f "/proc/$p/cwd" 2>/dev/null)" = "$app" ] && [ "$(cat "/proc/$p/comm" 2>/dev/null)" != bash ] && pid=$p && break
-  done
-  [ -n "$pid" ] || stop "Le site ne tourne pas depuis ce dossier, ou cet utilisateur ne peut pas le voir. Essayez avec le compte qui l'a lancé."
   lire() { tr '\0' '\n' < "/proc/$pid/environ" | sed -n "s/^$1=//p" | head -1; }
   port=$(lire PORT); port=${port:-3000}
   data=$(lire DATA_DIR); data=${data:-$app/data}
@@ -40,6 +62,7 @@ main() {
     name=$(ps -o unit= -p "$pid" 2>/dev/null | tr -d ' ' || true)
     case "$name" in user@*|session-*|pm2-*|init.scope|''|-) ;; *.service) manager=systemd ;; esac
   fi
+  [ -n "$manager" ] || etat
   [ -n "$manager" ] || stop "Je ne reconnais ni pm2 ni systemd. Le site tourne avec le processus $pid : $(tr '\0' ' ' < "/proc/$pid/cmdline")"
 
   redemarrer() {
@@ -54,7 +77,8 @@ main() {
   }
 
   dire "Récupération de la branche $branch"
-  git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch" || stop "Branche introuvable, ou accès à GitHub refusé."
+  export GIT_TERMINAL_PROMPT=0
+  git fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch" 2>/dev/null || git fetch "$public" "+refs/heads/$branch:refs/remotes/origin/$branch" || stop "Branche introuvable, ou accès à GitHub refusé."
   if git show-ref -q --verify "refs/heads/$branch" && ! git merge-base --is-ancestor "$branch" "origin/$branch"; then
     stop "La branche $branch contient ici des changements qui ne sont pas sur GitHub."
   fi
