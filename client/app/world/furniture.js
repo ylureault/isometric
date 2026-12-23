@@ -145,7 +145,85 @@ export const SHAPES = {
     for (const x of [-0.45, 0.45]) b.box(0.11, 1.6, 0.16, x, 0.04, 0, C.navy, { r: 0.04 });
     b.torus(0.45, 0.075, 0, 1.6, 0, C.navy, { arc: Math.PI });
   },
+
+  /* ---- La terrasse ---- */
+  coffeeBar(b) {
+    // Le comptoir : habillage de lattes, plateau de bois, liseré jaune.
+    b.box(3.5, 0.98, 0.56, 0, 0, 0.1, C.navy, { r: 0.03 });
+    for (let i = 0; i < 25; i++) b.box(0.115, 0.84, 0.03, (i - 12) * 0.138, 0.08, 0.39, i % 2 ? C.wood : C.woodLight, { r: 0.01 });
+    b.box(3.62, 0.03, 0.72, 0, 0.965, 0.12, C.yellow, { r: 0.01 }); b.box(3.66, 0.055, 0.76, 0, 0.99, 0.12, C.woodLight, { r: 0.022 });
+    // Le fond, ses étagères et sa vaisselle.
+    b.box(3.4, 1.24, 0.05, 0, 0.98, -0.43, C.navyDeep, { r: 0.015 }); b.box(3.4, 2.1, 0.02, 0, 0.1, -0.462, C.navy, { r: 0 }); for (let i = 0; i < 24; i++) b.box(0.12, 2.06, 0.022, (i - 11.5) * 0.14, 0.12, -0.478, i % 2 ? C.wood : C.woodLight, { r: 0.008 });
+    for (const y of [1.3, 1.66]) b.box(3.2, 0.035, 0.2, 0, y, -0.32, C.wood, { r: 0.01 });
+    const cups = [C.white, C.yellow, '#e4603f', C.white, '#3f8f8a', C.white];
+    for (let i = 0; i < 9; i++) { mug(b, -1.45 + i * 0.13, 1.335, -0.31, cups[i % 6]); if (i < 6) b.cyl(0.045, 0.045, 0.15, 0.5 + i * 0.17, 1.335, -0.32, ['#8a5a33', '#c98f4e', '#4a2f22'][i % 3], { seg: 12 }); if (i < 6) b.cyl(0.048, 0.048, 0.02, 0.5 + i * 0.17, 1.485, -0.32, C.metal, { seg: 12 }); }
+    sprig(b, -1.35, 1.695, -0.32, 1.7); sprig(b, 1.4, 1.695, -0.32, 1.8);
+    // La machine, le moulin.
+    b.box(0.78, 0.4, 0.42, -0.95, 1.08, 0.06, C.metal, { r: 0.05, seg: 3 }); b.box(0.7, 0.06, 0.4, -0.95, 1.045, 0.08, C.dark, { r: 0.015 }); b.box(0.8, 0.05, 0.4, -0.95, 1.47, 0.04, C.dark, { r: 0.02 });
+    b.box(0.6, 0.1, 0.012, -0.95, 1.32, 0.272, C.yellow, { r: 0.004 }); for (const x of [-1.13, -0.77]) { b.cyl(0.04, 0.045, 0.08, x, 1.21, 0.25, C.dark, { seg: 12 }); b.capsule(0.014, 0.12, x, 1.23, 0.34, C.black, { rx: Math.PI / 2 }); mug(b, x, 1.07, 0.25, C.white); }
+    for (let i = 0; i < 5; i++) b.cyl(0.036, 0.03, 0.06, -1.2 + i * 0.12, 1.52, 0.04, C.white, { seg: 10 });
+    b.box(0.17, 0.3, 0.2, -1.55, 1.045, 0.1, C.black, { r: 0.03 }); b.cyl(0.11, 0.05, 0.18, -1.55, 1.345, 0.1, '#6b4a34', { seg: 14 });
+    // De quoi grignoter.
+    b.cyl(0.03, 0.09, 0.12, 0.42, 1.045, 0.16, C.white, { seg: 14 }); b.disc(0.24, 0.025, 0.42, 1.16, 0.16, C.white); for (let i = 0; i < 6; i++) { const a = i * 1.047; b.torus(0.05, 0.026, 0.42 + Math.cos(a) * 0.13, 1.205, 0.16 + Math.sin(a) * 0.13, '#d99a4e', { arc: 3.6, rx: Math.PI / 2, rz: a }); }
+    for (const x of [0.95, 1.2]) { b.cyl(0.085, 0.085, 0.2, x, 1.045, 0.08, '#e9d9b8', { seg: 14 }); b.cyl(0.088, 0.088, 0.03, x, 1.245, 0.08, C.woodDark, { seg: 14 }); }
+    b.box(0.3, 0.02, 0.22, 1.5, 1.045, 0.22, C.dark, { r: 0.008 }); mug(b, 1.45, 1.065, 0.2, '#e4603f'); mug(b, 1.57, 1.065, 0.26, C.yellow);
+    // L'auvent rayé.
+    for (const x of [-1.72, 1.72]) { b.cyl(0.03, 0.03, 2.42, x, 0, -0.4, C.navy, { seg: 12 }); b.cyl(0.026, 0.026, 2.16, x, 0, 0.42, C.navy, { seg: 12 }); }
+    const n = 11, w = 3.74 / n; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * w, c = i % 2 ? C.cream : C.yellow; b.box(w + 0.002, 0.028, 1.3, x, 2.3, 0.1, c, { r: 0, rx: 0.24 }); b.box(w + 0.002, 0.13, 0.022, x, 2.05, 0.735, c, { r: 0 }); b.cyl(w / 2, w / 2, 0.022, x, 2.04, 0.735, c, { rx: Math.PI / 2, seg: 16 }); }
+  },
+  parasolTable(b, it) {
+    b.disc(0.3, 0.06, 0, 0, 0, C.dark); b.cyl(0.028, 0.03, 2.42, 0, 0.04, 0, C.woodLight, { seg: 12 }); b.disc(0.56, 0.045, 0, 0.7, 0, C.white); b.torus(0.555, 0.012, 0, 0.722, 0, C.woodLight, { rx: Math.PI / 2 });
+    mug(b, 0.3, 0.745, 0.16, C.yellow); mug(b, -0.22, 0.745, 0.3, C.white); mug(b, -0.3, 0.745, -0.18, '#e4603f'); b.disc(0.13, 0.015, 0.18, 0.745, -0.26, C.white); for (const a of [0.4, 2.4, 4.4]) b.torus(0.04, 0.02, 0.18 + Math.cos(a) * 0.05, 0.778, -0.26 + Math.sin(a) * 0.05, '#d99a4e', { arc: 3.4, rx: Math.PI / 2, rz: a });
+    canopy(b, 1.34, 2.08, 0.42, hash(it.id) % 2 ? [C.yellow, C.cream] : ['#d2694b', C.cream]); b.ball(0.045, 0, 2.52, 0, C.woodDark);
+  },
+  bistroTable(b) {
+    for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; b.box(0.3, 0.03, 0.05, Math.cos(a) * 0.14, 0.005, Math.sin(a) * 0.14, C.black, { r: 0.012, ry: -a }); } b.cyl(0.022, 0.03, 0.7, 0, 0.02, 0, C.black, { seg: 12 });
+    b.disc(0.35, 0.03, 0, 0.715, 0, C.white); b.torus(0.348, 0.011, 0, 0.73, 0, C.yellow, { rx: Math.PI / 2 }); mug(b, 0.18, 0.745, 0.08, C.white); mug(b, -0.18, 0.745, -0.06, C.white);
+    b.cyl(0.03, 0.04, 0.1, 0.01, 0.745, -0.14, '#a5bcb6', { seg: 12 }); for (let i = 0; i < 4; i++) { const a = i * 1.7; b.cyl(0.005, 0.005, 0.12, 0.01 + Math.cos(a) * 0.02, 0.83, -0.14 + Math.sin(a) * 0.02, C.leafDark, { seg: 5, rz: -Math.cos(a) * 0.3, rx: Math.sin(a) * 0.3 }); b.ball(0.026, 0.01 + Math.cos(a) * 0.045, 0.96, -0.14 + Math.sin(a) * 0.045, ['#ffde59', '#f0899b', '#ffffff', '#e4603f'][i], { seg: 8 }); }
+  },
+  gardenChair(b, it) {
+    const c = gardenColor(it), d = shade(c, -0.06);
+    for (const sx of [-1, 1]) { b.cyl(0.014, 0.014, 0.44, sx * 0.19, 0, 0.18, d, { seg: 8, rx: -0.1 }); b.cyl(0.014, 0.014, 0.86, sx * 0.19, 0, -0.2, d, { seg: 8, rx: 0.06 }); b.cyl(0.012, 0.012, 0.38, sx * 0.19, 0.24, -0.01, d, { seg: 6, rx: Math.PI / 2 }); }
+    for (let i = 0; i < 5; i++) b.box(0.42, 0.02, 0.07, 0, 0.44, 0.165 - i * 0.085, c, { r: 0.008 });
+    for (const y of [0.6, 0.7, 0.8]) b.box(0.42, 0.065, 0.018, 0, y, -0.225 - (y - 0.6) * 0.06, c, { r: 0.008, rx: -0.05 });
+  },
+  gardenCouch(b, it) {
+    const f = gardenColor(it); for (const sx of [-1, 1]) { for (const z of [-0.32, 0.32]) b.box(0.06, 0.6, 0.06, sx * 0.86, 0, z, C.wood, { r: 0.014 }); b.box(0.08, 0.04, 0.76, sx * 0.86, 0.6, 0, C.woodLight, { r: 0.014 }); }
+    for (const z of [-0.32, 0.32]) b.box(1.7, 0.08, 0.05, 0, 0.2, z, C.wood, { r: 0.014 }); for (let i = 0; i < 6; i++) b.box(1.68, 0.03, 0.09, 0, 0.25, -0.27 + i * 0.108, C.woodLight, { r: 0.01 }); for (let i = 0; i < 3; i++) b.box(1.7, 0.07, 0.03, 0, 0.42 + i * 0.12, -0.33, C.woodLight, { r: 0.01 });
+    for (const x of [-0.41, 0.41]) { b.box(0.8, 0.14, 0.62, x, 0.28, 0.02, C.cream, { r: 0.06, seg: 3 }); b.box(0.78, 0.34, 0.14, x, 0.4, -0.24, C.cream, { r: 0.06, seg: 3, rx: -0.14 }); }
+    b.box(0.34, 0.32, 0.12, -0.58, 0.43, -0.1, f, { r: 0.055, seg: 3, rx: -0.3, rz: 0.12 }); b.box(0.32, 0.3, 0.12, 0.6, 0.43, -0.1, shade(f, 0.12), { r: 0.055, seg: 3, rx: -0.3, rz: -0.1 });
+  },
+  bench(b) {
+    for (const sx of [-1, 1]) { b.box(0.05, 0.42, 0.44, sx * 0.72, 0, 0.02, C.navy, { r: 0.016 }); b.box(0.05, 0.46, 0.05, sx * 0.72, 0.4, -0.22, C.navy, { r: 0.014, rx: -0.12 }); }
+    for (let i = 0; i < 4; i++) b.box(1.76, 0.035, 0.105, 0, 0.42, 0.19 - i * 0.118, i % 2 ? C.wood : C.woodLight, { r: 0.012 }); for (let i = 0; i < 2; i++) b.box(1.76, 0.11, 0.03, 0, 0.56 + i * 0.15, -0.225 - i * 0.02, i ? C.woodLight : C.wood, { r: 0.012, rx: -0.12 });
+  },
+  firePit(b) {
+    b.cyl(0.2, 0.26, 0.1, 0, 0, 0, C.dark, { seg: 24 }); b.loft([[0, 0.2, 0.2], [0.05, 0.3, 0.3], [0.2, 0.4, 0.4], [0.3, 0.43, 0.43], [0.31, 0.38, 0.38], [0.24, 0.33, 0.33]], 0, 0.1, 0, '#8a4b2d', { seg: 28 });
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.08 + (i % 3) * 0.09; b.ball(0.07, Math.cos(a) * r, 0.33, Math.sin(a) * r, i % 3 ? '#3a3230' : '#ff7a2e', i % 3 ? { seg: 7, sy: 0.7 } : { seg: 7, sy: 0.7, m: GLOW, flat: true }); } for (let i = 0; i < 4; i++) b.cyl(0.035, 0.04, 0.46, Math.cos(i * 1.57) * 0.1, 0.24, Math.sin(i * 1.57) * 0.1, '#5a4132', { seg: 8, rz: Math.cos(i * 1.57) * 0.85, rx: -Math.sin(i * 1.57) * 0.85 });
+  },
+  tree(b, it) {
+    const k = hash(it.id), rnd = (i) => (((k >>> (i % 13)) ^ (i * 2654435761)) >>> 0) % 1000 / 1000;
+    b.loft([[0, 0.31, 0.31], [0.06, 0.34, 0.34], [0.5, 0.4, 0.4], [0.56, 0.41, 0.41], [0.565, 0.36, 0.36]], 0, 0, 0, k % 2 ? C.potWhite : C.navy, { n: 5, seg: 28, sub: 2 }); b.box(0.68, 0.02, 0.68, 0, 0.53, 0, '#4a3527', { r: 0.2 });
+    let x = 0, z = 0; for (let i = 0; i < 6; i++) { b.cyl(0.055 - i * 0.004, 0.066 - i * 0.004, 0.24, x, 0.5 + i * 0.22, z, '#8a6a4c', { seg: 9, rz: (rnd(i) - 0.5) * 0.2 }); x += (rnd(i + 3) - 0.5) * 0.05; z += (rnd(i + 7) - 0.5) * 0.05; } for (const a of [0.3, 2.3, 4.4]) b.cyl(0.02, 0.035, 0.6, x + Math.cos(a) * 0.17, 1.65, z + Math.sin(a) * 0.17, '#8a6a4c', { seg: 7, rz: -Math.cos(a) * 0.62, rx: Math.sin(a) * 0.62 });
+    for (let i = 0; i < 24; i++) { const t = i / 24, y = 1.95 + t * 1.05, a = i * 2.4, R = Math.sin(Math.PI * (0.18 + t * 0.78)) * 0.72, r = 0.27 + rnd(i) * 0.12; b.ball(r, x + Math.cos(a) * R, y, z + Math.sin(a) * R, [C.leaf, C.leafLight, C.leafDark, '#66ad72'][i % 4], { seg: 9, sy: 0.78, ry: a, flat: true }); }
+  },
+  planter(b, it) {
+    b.box(1.8, 0.42, 0.46, 0, 0.03, 0, C.wood, { r: 0.02 }); for (let i = 0; i < 3; i++) b.box(1.82, 0.115, 0.48, 0, 0.04 + i * 0.135, 0, i % 2 ? C.wood : C.woodLight, { r: 0.012 }); b.box(1.7, 0.02, 0.36, 0, 0.44, 0, '#4a3527', { r: 0 });
+    const k = hash(it.id) % 3, bloom = [['#f0899b', '#ffffff'], ['#a99ae0', '#c9bff0'], ['#ffde59', '#ff9f5b']][k];
+    for (let i = 0; i < 16; i++) { const x = -0.78 + i * 0.104, z = ((i * 37) % 10 - 4.5) * 0.026, h = 0.12 + ((i * 53) % 10) * 0.018; b.ball(0.11, x, 0.5 + h * 0.4, z, [C.leaf, C.leafLight, C.leafDark][i % 3], { seg: 8, sy: 0.95 + h }); if (k === 1) { b.cyl(0.006, 0.006, 0.26, x, 0.54 + h, z, C.leafDark, { seg: 5 }); b.capsule(0.022, 0.1, x, 0.83 + h, z, bloom[i % 2], { sy: 1 }); } else for (const s of [-1, 1]) b.ball(0.036, x + s * 0.04, 0.6 + h * 0.9, z + s * 0.06, bloom[(i + (s > 0 ? 1 : 0)) % 2], { seg: 7 }); }
+  },
 };
+// Mobilier de jardin : une teinte par tablée.
+const GARDEN = ['#3f8f8a', '#ffde59', '#e4603f', '#f3ecdf'];
+const gardenColor = (it) => GARDEN[hash(Math.round(it.x / 5) + '/' + Math.round(it.y / 4)) % GARDEN.length];
+// Toile de parasol : huit pans, un lambrequin, un dessous plus sombre.
+function canopy(b, R, y, h, cols) {
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, e = a + Math.PI / 4, P = (r, t, v) => [Math.cos(t) * r, v, Math.sin(t) * r], tri = (l) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(l.flat(), 3)); g.computeVertexNormals(); return g; };
+    const top = P(0, 0, h), m0 = P(R * 0.55, a, h * 0.52), m1 = P(R * 0.55, e, h * 0.52), p = P(R, a, 0), q = P(R, e, 0), p2 = P(R * 1.005, a, -0.12), q2 = P(R * 1.005, e, -0.12), c = cols[i % 2];
+    b.put(tri([top, m1, m0, m0, m1, q, m0, q, p, p, q, q2, p, q2, p2]), c, 0, y, 0, { flat: true }); b.put(tri([top, m0, m1, m0, q, m1, m0, p, q, p, q2, q, p, p2, q2]), shade(c, -0.1), 0, y - 0.004, 0, { flat: true }); b.box(Math.hypot(R, h) * 0.97, 0.014, 0.014, Math.cos(a) * R * 0.5, y + h * 0.5 - 0.03, Math.sin(a) * R * 0.5, C.woodLight, { r: 0, ry: -a, rz: -Math.atan(h / R) });
+  }
+}
 
 // Un tapis tissé : liseré, champ central, rayures fines aux deux bouts, franges.
 const RUG = { m: [1, 0], r: 0, flat: true };
@@ -176,7 +254,7 @@ export const SURFACES = {
 const geoCache = new Map();
 export function furnitureGeometry(item) {
   // Deux chaises de même tissu partagent leur géométrie.
-  const variant = /chair|pouf|couch/.test(item.type) ? fabricOf(item) : /desk|roundTable|plant|bookshelf|arpet/.test(item.type) ? hash(item.id) % 12 : '';
+  const variant = /^garden/.test(item.type) ? gardenColor(item) : /chair|pouf|couch/.test(item.type) ? fabricOf(item) : /desk|roundTable|plant|bookshelf|arpet|tree|parasol/.test(item.type) ? hash(item.id) % 12 : '';
   const key = item.type + variant;
   if (!geoCache.has(key)) {
     const b = new Build();

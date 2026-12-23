@@ -28,7 +28,7 @@ export async function lobby(roomId, info) {
   const look = savedLook(), old = local.json('insuffle_session', {});
   const w = game.world, stage = { x: 6, y: 5.6 };
   // Un décor simple derrière l'avatar : la vraie salle, à son vrai plan.
-  w.setRoom({ environment: info.environment, gridSize: info.gridSize, theme: { preset: info.theme || 'jour' } }); w.setFurniture(Space.layout(info.environment, info.gridSize));
+  w.setRoom({ environment: info.environment, gridSize: info.gridSize, annexes: info.annexes, theme: { preset: info.theme || 'jour' } }); w.setFurniture(Space.freeDoors(Space.layout(info.environment, info.gridSize), info.gridSize, info.annexes || []).concat(...(info.annexes || []).map((q) => Space.annexLayout(q, info.gridSize))));
   document.body.style.setProperty('--sky', w.background());
   // Une place dégagée : rien entre la caméra et l'avatar, ni de quoi le coller à un meuble.
   const clear = (x, y) => { const s = w.space; if (s.zoneAt(x, y) && s.zoneAt(x, y).kind === 'closed') return false; for (let k = 0; k <= 7; k += 0.5) for (let side = -1.2; side <= 1.2; side += 0.6) { const px = x + (k + side) * 0.707, py = y + (k - side) * 0.707; if (px < info.gridSize - 0.4 && py < info.gridSize - 0.4 && px > 0.4 && py > 0.4 && !s.isFree(px, py)) return false; } return true; };

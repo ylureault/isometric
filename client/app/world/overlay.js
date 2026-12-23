@@ -76,11 +76,13 @@ export class Overlay {
       zs.add(z.id); let e = this.zones.get(z.id);
       if (!e) { e = { root: el('div.zone-tag'), key: '' }; this.root.prepend(e.root); this.zones.set(z.id, e); }
       let n = 0; for (const p of everyone()) if (p.zone && p.zone.id === z.id) n++;
-      const key = z.kind + z.name + n; if (key !== e.key) { e.key = key; e.root.className = 'zone-tag ' + z.kind; e.root.innerHTML = (z.kind === 'closed' ? icon('lock', 12) : '') + '<span>' + esc(z.name) + '</span>' + (n ? '<b>' + n + '</b>' : ''); }
+      const key = z.kind + z.name + n; if (key !== e.key) { e.key = key; e.root.className = 'zone-tag ' + z.kind; e.root.innerHTML = (z.kind === 'closed' ? icon('lock', 12) : z.kind === 'terrace' ? icon('coffee', 13) : '') + '<span>' + esc(z.name) + '</span>' + (n ? '<b>' + n + '</b>' : ''); }
       const c = w.cam, dx = Math.sin(c.az), dz = Math.cos(c.az), hw = (z.x1 - z.x0) / 2, hh = (z.y1 - z.y0) / 2;
       // Posé sur le bord du fond, là où il ne gêne personne.
       const side = Math.abs(dx) / hw > Math.abs(dz) / hh ? hw / Math.abs(dx) : hh / Math.abs(dz), k = (z.kind === 'table' ? 0.72 : 0.94) * Math.min(side, 40);
-      const q = w.project(z.cx - dx * k, z.kind === 'closed' ? 2.35 * (1 - lift) : 0.05, z.cy - dz * k), on = q.on && q.x > -80 && q.x < w.w + 80 && q.y > -20 && q.y < w.h + 20 && (z.kind !== 'table' || n > 0 || w.hoverId === z.id || !!z.item.label);
+      // Une pièce attenante s'annonce au-dessus de sa porte ; dedans, au fond.
+      const out = z.annex && !(S.me && S.me.zone && S.me.zone.id === z.id), b = z.box;
+      const q = out ? w.project(b.door.x + b.dx * 0.12, 2.62 * (1 - lift * 0.9), b.door.y + b.dy * 0.12) : w.project(z.cx - dx * k, z.kind === 'closed' ? 2.35 * (1 - lift) : z.kind === 'terrace' ? 2.5 * (1 - lift) : 0.05, z.cy - dz * k), on = q.on && q.x > -80 && q.x < w.w + 80 && q.y > -20 && q.y < w.h + 20 && (z.kind !== 'table' || n > 0 || w.hoverId === z.id || !!z.item.label);
       if (e.on !== on) { e.on = on; e.root.style.display = on ? '' : 'none'; }
       if (on) e.root.style.transform = `translate(${Math.round(q.x)}px, ${Math.round(q.y)}px) translate(-50%, -50%)`;
     }

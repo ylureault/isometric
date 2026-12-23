@@ -42,7 +42,7 @@ export function mount(canvas, layer) {
 
 export function loadRoom() {
   const w = game.world;
-  w.setRoom({ environment: S.room.environment, gridSize: S.room.gridSize, theme: S.theme });
+  w.setRoom({ environment: S.room.environment, gridSize: S.room.gridSize, annexes: S.room.annexes, theme: S.theme });
   w.setFurniture([...S.furniture.values(), ...virtual.values()]);
   document.body.style.setProperty('--sky', w.background());
   document.body.dataset.theme = S.theme.preset || 'jour';
@@ -142,7 +142,7 @@ function bindInput(canvas) {
   canvas.addEventListener('dblclick', (e) => { if (game.mode === 'build' && game.build.double) game.build.double(e); });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (game.mode === 'lobby') return; const d = clamp(e.deltaY * (e.deltaMode === 1 ? 18 : 1), -160, 160); if (e.shiftKey && !e.ctrlKey) game.world.rotate(d * 0.003); else game.world.zoom(Math.exp(d * (e.ctrlKey ? 0.008 : 0.0016))); }, { passive: false });
 }
-function pan(dx, dy) { const w = game.world, k = 1 / w.scale, c = w.cam, a = c.az, up = 1 / Math.max(0.35, Math.sin(c.el)); game.free = true; const mx = -dx * k, my = dy * k * up; const gs = S.room.gridSize; w.look(clamp(c.tx + mx * Math.cos(a) - my * Math.sin(a), 0, gs), clamp(c.tz - mx * Math.sin(a) - my * Math.cos(a), 0, gs), 0.6); c.x = c.tx; c.z = c.tz; bus.emit('camera'); }
+function pan(dx, dy) { const w = game.world, k = 1 / w.scale, c = w.cam, a = c.az, up = 1 / Math.max(0.35, Math.sin(c.el)); game.free = true; const mx = -dx * k, my = dy * k * up, b = w.space.bounds; w.look(clamp(c.tx + mx * Math.cos(a) - my * Math.sin(a), b.x0, b.x1), clamp(c.tz - mx * Math.sin(a) - my * Math.cos(a), b.y0, b.y1), 0.6); c.x = c.tx; c.z = c.tz; bus.emit('camera'); }
 export function recenter() { game.free = false; follow(null); game.world.resetView(); bus.emit('camera'); }
 export function follow(id) { if (game.following === id) return; game.following = id; if (id) game.free = false; bus.emit('follow', id && S.people.get(id)); }
 
@@ -183,12 +183,24 @@ function click(e) {
   if (id) { bus.emit('open-person', id, e.clientX, e.clientY); return; }
   const r = w.pickItem(e.clientX, e.clientY, usable);
   if (r) { use(r.item, e); return; }
-  const q = w.ground(e.clientX, e.clientY), gs = S.room.gridSize;
-  if (q.x < -1.5 || q.y < -1.5 || q.x > gs + 1.5 || q.y > gs + 1.5) return;
-  goTo(clamp(q.x, 0, gs), clamp(q.y, 0, gs));
+  const q = w.ground(e.clientX, e.clientY), to = indoors(q.x, q.y);
+  if (to.d < 1.5) goTo(to.x, to.y);
+}
+// Le point le plus proche dans la grande pièce, la terrasse ou une salle.
+export function indoors(x, y) {
+  const s = game.world.space, gs = S.room.gridSize; let best = null;
+  for (const a of [{ x0: 0, y0: 0, x1: gs, y1: gs }, ...s.annexes.map((q) => q.zone)]) { const px = clamp(x, a.x0, a.x1), py = clamp(y, a.y0, a.y1), d = Math.hypot(px - x, py - y); if (!best || d < best.d) best = { x: px, y: py, d }; }
+  return best;
 }
 
 /* ================= Aller quelque part ================= */
+
+// Les lieux où l'on peut se rendre d'un clic : la grande pièce, puis ses voisines.
+export function places() {
+  const s = game.world.space, gs = S.room.gridSize, all = everyone().filter((p) => !p.away), here = (id) => (p) => { const z = s.zoneAt(p.x, p.y); return (z && z.annex ? z.id : null) === id; };
+  return [{ id: null, name: 'Grande pièce', kind: 'main', x: gs / 2, y: gs / 2 }, ...s.zones.filter((z) => z.annex).map((z) => { const b = z.box; return { id: z.id, name: z.name, kind: z.kind, x: b.open ? b.door.x : b.cx, y: b.open ? b.door.y + b.dy * 3.6 : b.cy }; })].map((p) => { const l = all.filter(here(p.id)); return Object.assign(p, { n: l.length, me: l.includes(me()) }); });
+}
+export function visit(id) { const p = places().find((q) => q.id === id); if (p && !p.me) goTo(p.x, p.y); }
 
 export function goTo(x, y, then, quiet) {
   const m = me(), s = game.world.space; if (!m) return false;
@@ -335,26 +347,27 @@ function hear(now) {
   const R = S.room.audioRadius, all = everyone().filter((p) => !p.away);
   for (const p of all) { p.zone = s.zoneAt(p.x, p.y); p.stage = s.stageAt(p.x, p.y); }
   const groups = Space.clusters(all, R), mine = groups.get(m.id), small = S.people.size <= 12, wanted = new Map();
-  const talk = [], listeners = [], hearing = [], closed = (z) => z && z.kind === 'closed';
+  const talk = [], listeners = [], hearing = [];
   for (const p of S.people.values()) {
     if (p.away) { p.hears = p.heard = null; wanted.set(p.id, { connect: true, volume: 0 }); continue; }
     const same = mine !== undefined && groups.get(p.id) === mine;
     p.heard = Space.hearing(m, p, R, !!p.heard, same); p.hears = Space.hearing(p, m, R, !!p.hears, same);
-    const d = Math.hypot(p.x - m.x, p.y - m.y), sameRoom = !(closed(m.zone) || closed(p.zone)) || (m.zone && p.zone && m.zone.id === p.zone.id);
+    const d = Math.hypot(p.x - m.x, p.y - m.y), sameRoom = Space.sealed(m.zone) === Space.sealed(p.zone);
     const about = sameRoom && d < R * 1.35 + 0.6;
     const share = S.shares.get(m.id);
     wanted.set(p.id, {
       connect: small || about || !!p.heard || !!p.hears || !!sees(m, p) || !!(share && sees(p, m)),
       mic: !!p.hears || about, cam: sameRoom && (!!p.hears || d < R * 1.35 + 5), screen: !!(share && sees(p, m)),
       volume: p.heard && !(m.muteAll) ? p.heard.volume * S.settings.voice * (p.vol === undefined ? 1 : p.vol) : 0,
-      screenVolume: sees(m, p) ? S.settings.voice : 0,
+      screenVolume: sameRoom && sees(m, p) ? S.settings.voice : 0, // l'image se voit de partout, le son reste dans la pièce
     });
     if (p.hears) listeners.push(p.id); if (p.heard) hearing.push(p.id);
     if (p.heard && p.hears && p.heard.why !== 'stage' && p.hears.why !== 'stage' && p.heard.why !== 'annonce' && p.hears.why !== 'annonce') talk.push(p.id);
   }
   rtc.sync(wanted);
 
-  const kind = m.broadcasting ? 'broadcast' : closed(m.zone) ? 'closed' : m.stage ? 'stage' : m.zone ? 'zone' : talk.length ? 'near' : 'alone';
+  const terrace = !!m.zone && m.zone.kind === 'terrace'; // une pause, c'est de proche en proche
+  const kind = m.broadcasting ? 'broadcast' : m.zone && m.zone.kind === 'closed' ? 'closed' : m.stage ? 'stage' : m.zone && !terrace ? 'zone' : talk.length ? 'near' : 'alone';
   const key = [kind, m.zone && m.zone.id, talk.join(), listeners.join(), hearing.join(), m.zone && m.zone.name].join('|');
   game.world.activeZone = m.zone ? m.zone.id : null;
   if (key !== game.context.key) { game.context = { key, kind, zone: m.zone, people: talk, listeners, hearing }; bus.emit('context', game.context); }
@@ -364,16 +377,16 @@ function hear(now) {
   // Une bulle au sol par conversation ; la mienne ressort.
   const list = new Map();
   for (const p of all) { const g = groups.get(p.id); if (g === undefined) continue; if (!list.has(g)) list.set(g, { people: [], mine: g === mine }); list.get(g).people.push(p); }
-  if (mine === undefined && !m.zone && !m.stage) list.set('moi', { people: [m], mine: true, r: R });
+  if (mine === undefined && (!m.zone || terrace) && !m.stage) list.set('moi', { people: [m], mine: true, r: R });
   game.bubbles = [...list.values()];
 }
 // p voit-il l'écran partagé par o ?
 export function sees(p, o) {
   const sh = S.shares.get(o.id); if (!sh) return false;
   if (sh.scope === 'room') return true;
-  const s = game.world.space, z = s.zoneAt(p.x, p.y), zo = s.zoneAt(o.x, o.y), pos = screenPos(sh), closed = (q) => q && q.kind === 'closed';
-  if (closed(z) || closed(zo)) return !!(z && zo && z.id === zo.id);
-  if (z && zo && z.id === zo.id) return true;
+  const s = game.world.space, z = s.zoneAt(p.x, p.y), zo = s.zoneAt(o.x, o.y), pos = screenPos(sh);
+  if (Space.sealed(z) !== Space.sealed(zo)) return false;
+  if (z && zo && z.id === zo.id && z.kind !== 'terrace') return true;
   return Math.hypot(p.x - o.x, p.y - o.y) < S.room.audioRadius * 1.3 || Math.hypot(p.x - pos.x, p.y - pos.y) < 6;
 }
 
@@ -388,8 +401,8 @@ export function bestScreen() {
   const m = me(), s = game.world.space, z = s.zoneAt(m.x, m.y), st = s.stageAt(m.x, m.y); let best = null, bd = Infinity;
   for (const it of S.furniture.values()) {
     if (it.type !== 'screen' || shareOn(it.id)) continue;
-    const f = Space.footprint(it), zi = s.zoneAt(f.cx, f.cy), closed = (q) => q && q.kind === 'closed';
-    if ((closed(z) || closed(zi)) && (!z || !zi || z.id !== zi.id)) continue;
+    const f = Space.footprint(it), zi = s.zoneAt(f.cx, f.cy);
+    if (Space.sealed(z) !== Space.sealed(zi)) continue;
     let d = Math.hypot(f.cx - m.x, f.cy - m.y); if (z && zi && z.id === zi.id) d -= 10; if (st && Math.hypot(f.cx - st.cx, f.cy - st.cy) < 5) d -= 10;
     if (d < bd) { bd = d; best = it; }
   }

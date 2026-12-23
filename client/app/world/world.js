@@ -75,9 +75,9 @@ export class World {
     if (this.quality !== 'low' && this._env !== t) { this._env = t; if (this.envRT) this.envRT.dispose(); this.envRT = studio(this.renderer, t); }
     this.scene.environment = this.quality === 'low' ? null : this.envRT.texture; this.scene.environmentIntensity = t.envK;
     if (this.quality === 'low') this.hemi.intensity = t.fillI + 1.05;
-    this.soil.setRoom(cfg.gridSize, t); this.mat.glass.uniforms.tint.value.set(t.sky[0]).lerp(new THREE.Color('#ffffff'), t.glow > 0.5 ? 0.15 : 0.55); this.mat.glass.uniforms.k.value = t.glow > 0.5 ? 0.75 : 1;
-    this.room.build(cfg, t, this.quality === 'low');
-    if (this.quality !== 'low') { this.room.floorMat.envMap = this.envRT.texture; this.room.floorMat.envMapIntensity = t.envK * 0.36; this.room.floorMat.needsUpdate = true; }
+    this.mat.glass.uniforms.tint.value.set(t.sky[0]).lerp(new THREE.Color('#ffffff'), t.glow > 0.5 ? 0.15 : 0.55); this.mat.glass.uniforms.k.value = t.glow > 0.5 ? 0.75 : 1;
+    this.room.build(cfg, t, this.quality === 'low'); this.soil.setRoom(cfg.gridSize, t, this.room, this.quality === 'low');
+    if (this.quality !== 'low') for (const m of [this.room.floorMat, this.room.oakMat]) { m.envMap = this.envRT.texture; m.envMapIntensity = t.envK * 0.36; m.needsUpdate = true; }
     for (const r of this.items.values()) if (r.halo) r.halo.material.opacity = 0.35 + 0.65 * t.glow;
     this._rebuildSpace();
   }
@@ -94,9 +94,10 @@ export class World {
 
   _rebuildSpace() {
     const gs = this.cfg ? this.cfg.gridSize : 20;
-    this.space = Space.build([...this.items.values()].map((r) => r.item).filter((i) => !i.virtual), gs);
+    this.space = Space.build([...this.items.values()].map((r) => r.item).filter((i) => !i.virtual), gs, this.cfg ? this.cfg.annexes : []);
     const seen = new Set();
     for (const z of this.space.zones) {
+      if (z.kind === 'terrace') continue; // le deck se voit déjà
       seen.add(z.id);
       const key = [z.kind, z.x0, z.y0, z.x1, z.y1].join();
       let m = this.zoneMeshes.get(z.id);
@@ -131,7 +132,7 @@ export class World {
         r.mesh = new THREE.Mesh(furnitureGeometry(item), this.mat.solid);
         r.mesh.castShadow = !def.isCarpet; r.mesh.receiveShadow = true; r.obj.add(r.mesh);
         if (SURFACES[item.type]) this._surface(r);
-        if (def.isLamp) r.obj.add(r.halo = this._halo(1.55, 1.7, '#ffdf9a'));
+        if (def.isLamp) r.obj.add(r.halo = this._halo(...(def.glow || [1.55, 1.7, '#ffdf9a'])));
         if (def.isPartition) { const g = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.55, 0.02), this.mat.glass); g.position.y = 0.86; r.obj.add(g); }
         if (def.isDoor) r.obj.add(r.portal = this._portal());
       }
@@ -245,7 +246,7 @@ export class World {
 
   // Cible suivie ; snap = immédiat
   look(x, z, y, snap) { const c = this.cam; c.tx = x; c.tz = z; c.ty = y === undefined ? 0.7 : y; if (snap) { c.x = x; c.z = z; c.y = c.ty; } }
-  zoom(f, at) { const c = this.cam; c.tview = clamp(c.tview * f, 3.4, (this.cfg ? this.cfg.gridSize : 20) * 1.7 + 6); }
+  zoom(f, at) { const c = this.cam; c.tview = clamp(c.tview * f, 3.4, Math.max(this.space.bounds.w, this.space.bounds.h) * 1.5 + 6); }
   rotate(d) { this.cam.taz += d; }
   tilt(d) { if (!this.cam.tplan) this.cam.tel = clamp(this.cam.tel + d, 20 * RAD, 66 * RAD); }
   snapAz() { this.cam.taz = Math.round((this.cam.taz - ISO_AZ) / (Math.PI / 2)) * (Math.PI / 2) + ISO_AZ; }
@@ -256,7 +257,11 @@ export class World {
     // À plat, on s'aligne sur les murs ; au retour, on retrouve l'angle iso.
     if (on) { this._saved = { az: c.taz, view: c.tview }; c.taz = Math.round((c.taz - ISO_AZ) / (Math.PI / 2)) * (Math.PI / 2); } else if (this._saved) { c.taz = this._saved.az; c.tview = this._saved.view; }
   }
-  fitRoom() { const gs = this.cfg.gridSize; this.look(gs / 2, gs / 2, 0); this.cam.tview = Math.max((this.cam.tplan ? gs * 1.14 : gs * 0.92 + 4) * this.h / Math.max(260, this.h - this.inset.tb), gs * (this.cam.tplan ? 1.14 : 1.56) * this.h / Math.max(320, this.w - this.inset.tl - this.inset.tr)); }
+// Tout le lieu dans la zone visible : grande pièce, terrasse et salles.
+  fitRoom() {
+    const b = this.space.bounds, c = this.cam, w = Math.max(320, this.w - this.inset.tl - this.inset.tr), h = Math.max(260, this.h - this.inset.tb), turned = Math.abs(Math.sin(c.taz)) > 0.7, m = (b.w + b.h) / 2; this.look(b.cx, b.cy, 0);
+    c.tview = c.tplan ? Math.max((turned ? b.w : b.h) * 1.1 * this.h / h, (turned ? b.h : b.w) * 1.1 * this.h / w) : Math.max((m * 0.86 + 4) * this.h / h, m * 1.34 * this.h / w);
+  }
 
   _updateCamera(dt) {
     const c = this.cam, k = this.o.snap ? 1e3 : 1;
@@ -265,12 +270,12 @@ export class World {
     const i = this.inset; i.r = damp(i.r, i.tr, 9 * k, dt); i.l = damp(i.l, i.tl, 9 * k, dt); i.b = damp(i.b, i.tb, 9 * k, dt);
     const d = c.view / (2 * Math.tan(FOV * RAD / 2)), ce = Math.cos(c.el), cam = this.camera;
     cam.position.set(c.x + Math.sin(c.az) * ce * d, c.y + Math.sin(c.el) * d, c.z + Math.cos(c.az) * ce * d);
-    const reach = (this.cfg ? this.cfg.gridSize : 20) * 1.5 + 6; cam.near = Math.max(1, d - reach); cam.far = d + reach + 12;
+    const reach = Math.max(this.space.bounds.w, this.space.bounds.h) * 1.5 + 8; cam.near = Math.max(1, d - reach); cam.far = d + reach + 12;
     cam.lookAt(c.x, c.y, c.z);
     // Décale l'image pour que l'avatar reste au centre de la zone visible.
     cam.setViewOffset(this.w, this.h, (i.r - i.l) / 2, i.b / 2, this.w, this.h);
     cam.updateMatrixWorld();
-    this.room.update(c.az, c.plan);
+    this.room.update(c.az, c.plan, { x: c.tx, z: c.tz }, [...this.avatars.values()].map((a) => a.state), c.view, this.o.snap ? 1e3 : dt);
   }
   // Direction clavier (x : droite, y : haut) → direction dans la salle.
   heading(x, y) { const a = this.cam.taz; const dx = x * Math.cos(a) - y * Math.sin(a), dz = -x * Math.sin(a) - y * Math.cos(a); return { dx, dy: dz }; }
@@ -323,7 +328,8 @@ export class World {
   setGrid(on) {
     if (!!this.grid === !!on) return;
     if (this.grid) { this.scene.remove(this.grid); this.grid.geometry.dispose(); this.grid = null; return; }
-    const gs = this.cfg.gridSize; this.grid = new THREE.GridHelper(gs, gs, '#16223f', '#16223f'); this.grid.position.set(gs / 2, 0.01, gs / 2); this.grid.material.transparent = true; this.grid.material.opacity = 0.16; this.grid.material.depthWrite = false; this.scene.add(this.grid);
+    const p = [], gs = this.cfg.gridSize; for (const r of [{ x0: 0, y0: 0, x1: gs, y1: gs }, ...this.space.annexes]) { for (let x = Math.ceil(r.x0); x <= r.x1; x++) p.push(x, 0, r.y0, x, 0, r.y1); for (let y = Math.ceil(r.y0); y <= r.y1; y++) p.push(r.x0, 0, y, r.x1, 0, y); }
+    this.grid = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)), new THREE.LineBasicMaterial({ color: '#16223f' })); this.grid.position.y = 0.012; this.grid.material.transparent = true; this.grid.material.opacity = 0.16; this.grid.material.depthWrite = false; this.scene.add(this.grid);
   }
 
   /* ================= Image ================= */

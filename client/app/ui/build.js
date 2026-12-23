@@ -2,14 +2,15 @@
 
 import { S, bus, Space, Environments } from '../state.js';
 import { ask } from '../net.js';
-import { game, recenter } from '../game.js';
+import { game, recenter, indoors } from '../game.js';
 import { World } from '../world/world.js';
 import { el, fill, uid, isTyping } from '../util.js';
 import { ic, iconButton, toast, ask as prompt, menu, item as mi, choice } from './kit.js';
 import { play } from '../sound.js';
 
 const DEFS = Environments.furnitureTypes;
-const TURN = { chair: 45, pouf: 45 };
+const TURN = { chair: 45, pouf: 45, gardenChair: 45 };
+const WHY = { door: 'Devant une porte, le passage reste libre.', zone: 'Deux espaces ne peuvent pas se chevaucher.', room: 'Cette pièce est déjà un espace à elle seule.', busy: 'Il y a déjà quelque chose ici.' };
 let thumbs = null;
 // Vignettes du catalogue : les vrais objets, photographiés une fois.
 async function photograph(put) {
@@ -17,7 +18,7 @@ async function photograph(put) {
   const cv = el('canvas', { style: { position: 'fixed', left: '-999px', width: '132px', height: '100px' } }); document.body.append(cv);
   const w = new World(cv, { fixedRatio: true, snap: true, maxRatio: 2 }); w.setRoom({ environment: 'open-space', gridSize: 20, theme: { preset: 'jour' } }); w.room.group.visible = w.soil.under.visible = false; if (w.soil.beams) w.soil.beams.visible = false; w.renderer.shadowMap.enabled = false;
   for (const [type, d] of Object.entries(DEFS)) {
-    if (d.hidden) continue; const it = { id: 'v', type, x: 8, y: 8, rotation: d.isBoard || d.isScreen ? 25 : 0, width: d.isZone ? 4 : undefined, height: d.isZone ? 4 : undefined, linkedDoorId: 'x' };
+    if (d.hidden) continue; const it = { id: 'v', type, x: 8, y: 8, rotation: d.isBoard || d.isScreen || d.name === 'Comptoir à café' ? 25 : 0, width: d.isZone ? 4 : undefined, height: d.isZone ? 4 : undefined, linkedDoorId: 'x' };
     w.setFurniture([]); w.setFurniture([it]); const f = Space.footprint(it), size = Math.max(f.w, f.h) * 0.72 + (d.tall || 0.3) * 0.62 + (d.isZone ? 0.9 : 0.5); w.look(f.cx, f.cy, (d.tall || 0.2) * 0.45, true); w.cam.tview = w.cam.view = size; w.zoneMeshes.forEach((m) => { m.visible = !!d.isZone; m.material.uniforms.lit.value = 1; }); w.activeZone = 'v'; w.render(0.05); w.render(0.05); thumbs[type] = cv.toDataURL('image/png');
     if (d.cat === 'espaces' || d.cat === 'travail') put(); await new Promise((r) => setTimeout(r));
   }
@@ -60,19 +61,26 @@ export class Builder {
   place(type) { this.placing = type ? { type, rotation: (this.placing && this.placing.type === type && this.placing.rotation) || 0 } : null; if (!type) game.world.setGhost(null); game.world.canvas.style.cursor = type ? 'copy' : ''; this.fill(); this.tell(); }
   snap(v, fine) { return Math.round(v / (fine ? 0.25 : 0.5)) * (fine ? 0.25 : 0.5); }
   spot(e) {
-    const p = this.placing, d = DEFS[p.type], q = game.world.ground(e.clientX, e.clientY, true), it = { id: 'nouveau', type: p.type, rotation: p.rotation, x: 0, y: 0, width: d.isZone ? d.width : undefined, height: d.isZone ? d.height : undefined }; const f = Space.footprint(it), gs = S.room.gridSize;
-    it.x = Math.max(0, Math.min(gs - f.w, this.snap(q.x - f.w / 2, e.altKey))); it.y = Math.max(0, Math.min(gs - f.h, this.snap(q.y - f.h / 2, e.altKey))); const inside = q.x > -1 && q.y > -1 && q.x < gs + 1 && q.y < gs + 1; return { it, ok: inside && this.fits(it) };
+    const p = this.placing, d = DEFS[p.type], q = game.world.ground(e.clientX, e.clientY, true), it = { id: 'nouveau', type: p.type, rotation: p.rotation, x: 0, y: 0, width: d.isZone ? d.width : undefined, height: d.isZone ? d.height : undefined }; const f = Space.footprint(it);
+    it.x = this.snap(q.x - f.w / 2, e.altKey); it.y = this.snap(q.y - f.h / 2, e.altKey); const at = this.keep(it); it.x = at.x; it.y = at.y; const why = indoors(q.x, q.y).d > 1 ? 'out' : this.why(it); return { it, ok: !why, why };
   }
-  fits(it, skip) {
-    const list = [...S.furniture.values()].filter((f) => f.id !== it.id && !(skip && skip.has(f.id))); if (Space.overlapsZone(list, it)) return false; const mine = Space.solids(it, S.room.gridSize); if (DEFS[it.type].isPrivate) return true;
-    return !list.some((o) => !DEFS[o.type].isPrivate && Space.solids(o, S.room.gridSize).some((b) => mine.some((a) => a[0] < b[2] - 0.12 && a[2] > b[0] + 0.12 && a[1] < b[3] - 0.12 && a[3] > b[1] + 0.12)));
+  // Tout entier dans une pièce, au plus près de l'endroit visé.
+  keep(it) { return Space.keepIn(it, S.room.gridSize, S.room.annexes); }
+  stays(it) { const q = this.keep(it); return Math.abs(q.x - it.x) < 0.02 && Math.abs(q.y - it.y) < 0.02; }
+  area(home) { const gs = S.room.gridSize, a = home && S.room.annexes.find((q) => q.id === home); return a ? Space.annexBox(a, gs) : { x0: 0, y0: 0, x1: gs, y1: gs }; }
+  // Ce qui empêche de poser là : une porte, un autre espace, un autre meuble. Rien : null.
+  why(it, skip) {
+    const gs = S.room.gridSize, list = [...S.furniture.values()].filter((f) => f.id !== it.id && !(skip && skip.has(f.id))); if (Space.blocksDoor(it, gs, S.room.annexes)) return 'door';
+    if (Space.overlapsZone(list, it, gs, S.room.annexes)) return DEFS[it.type].isZone && Space.homeOf(it, gs, S.room.annexes) ? 'room' : 'zone'; const mine = Space.solids(it, gs); if (DEFS[it.type].isPrivate) return null;
+    return list.some((o) => !DEFS[o.type].isPrivate && Space.solids(o, gs).some((b) => mine.some((a) => a[0] < b[2] - 0.12 && a[2] > b[0] + 0.12 && a[1] < b[3] - 0.12 && a[3] > b[1] + 0.12))) ? 'busy' : null;
   }
+  fits(it, skip) { return !this.why(it, skip); }
   aim(e) { if (!this.placing) return null; const s = this.spot(e); this.last = e; game.world.setGhost(s.it, s.ok); return s; }
-  async drop(e) { if (!this.placing) return; const s = this.spot(e); if (!s.ok) { toast(DEFS[s.it.type].isZone ? 'Deux espaces ne peuvent pas se chevaucher.' : 'Il y a déjà quelque chose ici.'); return; } const it = Object.assign({}, s.it, { id: 'furn_' + uid('n') }); if (await this.add([it])) { this.record({ add: [it] }); play('drop'); if (DEFS[it.type].isDoor) this.autoLink(it.id); } }
+  async drop(e) { if (!this.placing) return; const s = this.spot(e); if (!s.ok) { if (WHY[s.why]) toast(WHY[s.why]); return; } const it = Object.assign({}, s.it, { id: 'furn_' + uid('n') }); if (await this.add([it])) { this.record({ add: [it] }); play('drop'); if (DEFS[it.type].isDoor) this.autoLink(it.id); } }
   // Deux portails posés à la suite se relient tout seuls.
   async autoLink(id) { const o = [...S.furniture.values()].find((f) => f.type === 'door' && f.id !== id && !f.linkedDoorId); if (o) { await ask('update-furniture', { id, patch: { linkedDoorId: o.id } }); toast('Les deux portails sont reliés.', { icon: 'check' }); } else toast('Posez un second portail : ils se relieront.'); }
   async add(items) { let ok = true; for (const it of items) { const r = await ask('add-furniture', it); if (r.error) { ok = false; this.fail(r); } } return ok; }
-  fail(r) { toast({ zone_overlap: 'Deux espaces ne peuvent pas se chevaucher.', too_many_furniture: 'La salle est pleine.', not_admin: 'Réservé à la personne qui anime.' }[r.error] || 'Modification non enregistrée.', { kind: 'bad' }); }
+  fail(r) { toast({ zone_overlap: WHY.zone, door_blocked: WHY.door, too_many_furniture: 'La salle est pleine.', not_admin: 'Réservé à la personne qui anime.' }[r.error] || 'Modification non enregistrée.', { kind: 'bad' }); }
 
   /* ---- Choisir, déplacer ---- */
   select(id) { this.sel = id; game.world.selectedId = id; this.paintTool(); }
@@ -86,13 +94,13 @@ export class Builder {
   }
   move(e) {
     const p = this.press; if (!p) return; if (p.place) { this.aim(e); return; } if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 5) return; p.moved = true; this.tool.hidden = true; this.handles.forEach((h) => { h.hidden = true; });
-    const q = game.world.ground(e.clientX, e.clientY, true), o = p.set[0], gs = S.room.gridSize; let dx = this.snap(o.x + q.x - p.from.x, e.altKey) - o.x, dy = this.snap(o.y + q.y - p.from.y, e.altKey) - o.y;
-    for (const f of p.set) { const b = Space.footprint(f); dx = Math.max(-b.x0, Math.min(gs - b.x1, dx)); dy = Math.max(-b.y0, Math.min(gs - b.y1, dy)); } if (dx === p.dx && dy === p.dy) return; p.dx = dx; p.dy = dy; p.now = p.set.map((f) => Object.assign({}, f, { x: f.x + dx, y: f.y + dy })); for (const f of p.now) game.world._place(f);
-    p.ok = this.fits(p.now[0], new Set(p.set.map((f) => f.id))); const r = game.world.items.get(o.id); if (r) r.obj.position.y = 0.06; game.world.setGhost(p.ok ? null : p.now[0], false); if (p.now.some((f) => DEFS[f.type].isZone)) game.world._rebuildSpace();
+    const q = game.world.ground(e.clientX, e.clientY, true), o = p.set[0], at = this.keep(Object.assign({}, o, { x: this.snap(o.x + q.x - p.from.x, e.altKey), y: this.snap(o.y + q.y - p.from.y, e.altKey) })), r0 = this.area(at.home); let dx = at.x - o.x, dy = at.y - o.y;
+    if (p.set.length > 1) for (const f of p.set) { const b = Space.footprint(f); dx = Math.max(r0.x0 - b.x0, Math.min(r0.x1 - b.x1, dx)); dy = Math.max(r0.y0 - b.y0, Math.min(r0.y1 - b.y1, dy)); } if (dx === p.dx && dy === p.dy) return; p.dx = dx; p.dy = dy; p.now = p.set.map((f) => Object.assign({}, f, { x: f.x + dx, y: f.y + dy })); for (const f of p.now) game.world._place(f);
+    p.why = this.why(p.now[0], new Set(p.set.map((f) => f.id))); p.ok = !p.why; const r = game.world.items.get(o.id); if (r) r.obj.position.y = 0.06; game.world.setGhost(p.ok ? null : p.now[0], false); if (p.now.some((f) => DEFS[f.type].isZone)) game.world._rebuildSpace();
   }
   async up(e) {
     const p = this.press; this.press = null; if (!p) return; if (p.place) { if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 12) { await this.drop(e); this.aim(e); } return; } game.world.setGhost(null);
-    if (!p.moved) { this.paintTool(); return; } if (!p.ok || !p.now) { for (const f of p.set) game.world._place(S.furniture.get(f.id) || f); game.world._rebuildSpace(); if (p.now) toast(DEFS[p.it.type].isZone ? 'Deux espaces ne peuvent pas se chevaucher.' : 'Il y a déjà quelque chose ici.'); this.paintTool(); return; }
+    if (!p.moved) { this.paintTool(); return; } if (!p.ok || !p.now) { for (const f of p.set) game.world._place(S.furniture.get(f.id) || f); game.world._rebuildSpace(); if (p.now) toast(WHY[p.why]); this.paintTool(); return; }
     play('drop'); await this.patch(p.now.map((f, i) => ({ id: f.id, to: { x: f.x, y: f.y }, from: { x: p.set[i].x, y: p.set[i].y } }))); this.paintTool();
   }
   click(e) { if (!this.placing && !this.pickAt(e)) this.select(null); }
@@ -119,14 +127,14 @@ export class Builder {
     const move = (m) => { const q = game.world.ground(m.clientX, m.clientY, true), n = { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 }; if (i) n.x1 = Math.min(gs, b.x0 + 20, Math.max(b.x0 + min, Math.round(q.x - b.x0) + b.x0)); else n.x0 = Math.max(0, b.x1 - 20, Math.min(b.x1 - min, b.x1 - Math.round(b.x1 - q.x))); if (j) n.y1 = Math.min(gs, b.y0 + 20, Math.max(b.y0 + min, Math.round(q.y - b.y0) + b.y0)); else n.y0 = Math.max(0, b.y1 - 20, Math.min(b.y1 - min, b.y1 - Math.round(b.y1 - q.y))); const t = { x: n.x0, y: n.y0, width: Math.floor(n.x1 - n.x0), height: Math.floor(n.y1 - n.y0) }; const c = Object.assign({}, it, t); if (!this.fits(c)) return; to = t; S.furniture.set(it.id, c); game.world.putFurniture(c); this.tell(t.width + ' × ' + t.height + ' m'); this.track(); };
     const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); this.tell(); if (to) this.patch([{ id: it.id, to, from }]); }; addEventListener('pointermove', move); addEventListener('pointerup', up);
   }
-  turn(s) { const it = this.item; if (!it) return; const step = TURN[it.type] || 90, rotation = ((((it.rotation || 0) + s * step) % 360) + 360) % 360, a = Space.footprint(it), b = Space.footprint(Object.assign({}, it, { rotation })), gs = S.room.gridSize; const x = Math.max(0, Math.min(gs - b.w, it.x + (a.w - b.w) / 2)), y = Math.max(0, Math.min(gs - b.h, it.y + (a.h - b.h) / 2)); const n = Object.assign({}, it, { rotation, x, y }); game.world.putFurniture(n); this.patch([{ id: it.id, to: { rotation, x, y }, from: { rotation: it.rotation || 0, x: it.x, y: it.y } }]).then(() => this.track()); }
+  turn(s) { const it = this.item; if (!it) return; const step = TURN[it.type] || 90, rotation = ((((it.rotation || 0) + s * step) % 360) + 360) % 360, a = Space.footprint(it), b = Space.footprint(Object.assign({}, it, { rotation })), { x, y } = this.keep(Object.assign({}, it, { rotation, x: it.x + (a.w - b.w) / 2, y: it.y + (a.h - b.h) / 2 })), n = Object.assign({}, it, { rotation, x, y }); game.world.putFurniture(n); this.patch([{ id: it.id, to: { rotation, x, y }, from: { rotation: it.rotation || 0, x: it.x, y: it.y } }]).then(() => this.track()); }
   async rename() { const it = this.item, d = DEFS[it.type], v = await prompt({ title: 'Donner un nom', value: it.label || '', placeholder: d.name, max: 40, empty: true }); if (v === null) return; await this.patch([{ id: it.id, to: { label: v }, from: { label: it.label || '' } }]); this.paintTool(); }
-  async duplicate() { const it = this.item; if (!it) return; const f = Space.footprint(it), gs = S.room.gridSize; for (const [dx, dy] of [[f.w, 0], [0, f.h], [-f.w, 0], [0, -f.h], [f.w, f.h], [-f.w, f.h], [f.w, -f.h], [f.w * 2, 0], [0, f.h * 2]]) { const c = Object.assign({}, it, { id: 'furn_' + uid('n'), x: it.x + dx, y: it.y + dy }); delete c.linkedDoorId; delete c.boardId; if (c.x < 0 || c.y < 0 || c.x + f.w > gs || c.y + f.h > gs || !this.fits(c)) continue; if (await this.add([c])) { this.record({ add: [c] }); this.select(c.id); play('drop'); } return; } toast('Pas de place libre à côté pour un double.'); }
+  async duplicate() { const it = this.item; if (!it) return; const f = Space.footprint(it); for (const [dx, dy] of [[f.w, 0], [0, f.h], [-f.w, 0], [0, -f.h], [f.w, f.h], [-f.w, f.h], [f.w, -f.h], [f.w * 2, 0], [0, f.h * 2]]) { const c = Object.assign({}, it, { id: 'furn_' + uid('n'), x: it.x + dx, y: it.y + dy }); delete c.linkedDoorId; delete c.boardId; if (!this.stays(c) || !this.fits(c)) continue; if (await this.add([c])) { this.record({ add: [c] }); this.select(c.id); play('drop'); } return; } toast('Pas de place libre à côté pour un double.'); }
   async remove() { const it = this.item; if (!it) return; const keep = Object.assign({}, it); this.select(null); const r = await ask('remove-furniture', { id: keep.id }); if (r.error) this.fail(r); else { this.record({ del: [keep] }); toast((keep.label || DEFS[keep.type].name) + ' : retiré.', { action: { label: 'Annuler', run: () => this.undo() } }); } }
   link(anchor, it) { const l = [...S.furniture.values()].filter((f) => f.type === 'door' && f.id !== it.id); if (!l.length) { toast('Posez d\'abord un second portail.'); return; } menu(anchor, [...l.map((o, i) => mi('share', o.label || 'Portail ' + (i + 1), () => ask('update-furniture', { id: it.id, patch: { linkedDoorId: o.id } }), { on: it.linkedDoorId === o.id, hint: o.linkedDoorId && o.linkedDoorId !== it.id ? 'déjà relié' : '' })), it.linkedDoorId ? mi('close', 'Défaire le lien', () => ask('update-furniture', { id: it.id, patch: { linkedDoorId: null } })) : null]); }
   key(e) {
     if (!this.on || isTyping(e.target) || document.querySelector('dialog[open]')) return; const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey; let hit = true;
-    if (mod && k === 'z') { if (e.shiftKey) this.redo(); else this.undo(); } else if (mod && k === 'y') this.redo(); else if (mod && k === 'd') this.duplicate(); else if (mod) hit = false; else if (k === 'escape') { if (this.placing) this.place(null); else if (this.sel) this.select(null); else this.close(); } else if (k === 'r') { if (this.placing) { this.placing.rotation = (this.placing.rotation + (TURN[this.placing.type] || 90)) % 360; if (this.last) this.aim(this.last); } else this.turn(1); } else if (k === 'delete' || k === 'backspace') this.remove(); else if (/^arrow/.test(k) && this.item) { const it = this.item, d = { arrowleft: [-0.5, 0], arrowright: [0.5, 0], arrowup: [0, -0.5], arrowdown: [0, 0.5] }[k], n = Object.assign({}, it, { x: it.x + d[0], y: it.y + d[1] }), f = Space.footprint(n); if (f.x0 >= 0 && f.y0 >= 0 && f.x1 <= S.room.gridSize && f.y1 <= S.room.gridSize && this.fits(n)) { game.world.putFurniture(n); this.patch([{ id: it.id, to: { x: n.x, y: n.y }, from: { x: it.x, y: it.y } }]).then(() => this.track()); } } else hit = false;
+    if (mod && k === 'z') { if (e.shiftKey) this.redo(); else this.undo(); } else if (mod && k === 'y') this.redo(); else if (mod && k === 'd') this.duplicate(); else if (mod) hit = false; else if (k === 'escape') { if (this.placing) this.place(null); else if (this.sel) this.select(null); else this.close(); } else if (k === 'r') { if (this.placing) { this.placing.rotation = (this.placing.rotation + (TURN[this.placing.type] || 90)) % 360; if (this.last) this.aim(this.last); } else this.turn(1); } else if (k === 'delete' || k === 'backspace') this.remove(); else if (/^arrow/.test(k) && this.item) { const it = this.item, d = { arrowleft: [-0.5, 0], arrowright: [0.5, 0], arrowup: [0, -0.5], arrowdown: [0, 0.5] }[k], n = Object.assign({}, it, { x: it.x + d[0], y: it.y + d[1] }); if (this.stays(n) && this.fits(n)) { game.world.putFurniture(n); this.patch([{ id: it.id, to: { x: n.x, y: n.y }, from: { x: it.x, y: it.y } }]).then(() => this.track()); } } else hit = false;
     if (hit) { e.preventDefault(); e.stopImmediatePropagation(); }
   }
 }

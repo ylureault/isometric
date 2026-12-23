@@ -32,7 +32,7 @@ async function enter() {
   if (r.creatorToken) local.set('creatorToken:' + S.roomId, r.creatorToken);
   const keep = again ? { x: S.me.x, y: S.me.y, dx: S.me.dx, dy: S.me.dy, pose: S.me.pose } : {};
   S.me = Object.assign(again ? S.me : {}, makePerson(r.you), keep, again ? {} : { fresh: true });
-  S.room = r.room; S.theme = r.theme || {};
+  S.room = r.room; S.room.annexes = r.annexes || []; S.theme = r.theme || {};
   S.people = new Map(r.participants.map((p) => [p.socketId, makePerson(p)]));
   S.furniture = new Map(r.furniture.map((f) => [f.id, f]));
   S.shares = new Map(r.shares.map((s) => [s.socketId, s]));
@@ -95,7 +95,7 @@ function wire() {
   on('mute-unlocked', () => bus.emit('mute-unlocked'));
 
   on('theme-changed', (t) => { S.theme = t; bus.emit('theme'); });
-  on('layout-changed', (d) => { S.room.environment = d.environment; S.room.gridSize = d.gridSize; S.theme = d.theme; S.furniture = new Map(d.furniture.map((f) => [f.id, f])); bus.emit('layout'); });
+  on('layout-changed', (d) => { S.room.environment = d.environment; S.room.gridSize = d.gridSize; S.room.annexes = d.annexes || []; S.theme = d.theme; S.furniture = new Map(d.furniture.map((f) => [f.id, f])); bus.emit('layout'); });
   on('furniture-changed', (d) => { for (const f of d.items) S.furniture.set(f.id, f); bus.emit('furniture', d.items); });
   on('furniture-removed', (d) => { const f = S.furniture.get(d.id); S.furniture.delete(d.id); bus.emit('furniture-removed', f || d); });
 

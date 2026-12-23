@@ -2,7 +2,7 @@
 
 import { S, bus, person, everyone, saveSettings } from '../state.js';
 import { emit, ask, leave, setLook, resume } from '../net.js';
-import { game, recenter, interact, react, setStatus, REACTIONS, STATUSES, follow, stand, fx, goToPerson } from '../game.js';
+import { game, recenter, interact, react, setStatus, REACTIONS, STATUSES, follow, stand, fx, goToPerson, places, visit } from '../game.js';
 import { media, setMicOn, openMic, openCam, closeCam, devices, closeAll, EXPLAIN } from '../media.js';
 import * as rtc from '../rtc.js';
 import { play } from '../sound.js';
@@ -117,22 +117,31 @@ export function mountHud() {
     el('div.grp', {}, act('more', 'more', 'Plus', moreMenu), act('leave', 'leave', 'Quitter', quit, { class: 'leave' })));
   hud.append(dock); B.chat.append(badge);
   function reactMenu(b) { const st = S.me.status || ''; menu(b, [el('div.reacts', {}, REACTIONS.map(([e, , t], i) => el('button', { type: 'button', title: t + ' (' + (i + 1) + ')', onclick: () => react(e) }, e)), el('button', { type: 'button', title: 'Danser (7)', onclick: () => react('🕺') }, '🕺')), el('div.menu-title', {}, 'Votre statut'), ...STATUSES.map(([s, t]) => item(s || '🙂', t, () => setStatus(s), { on: st === s }))], { up: true }); }
-  function moreMenu(b) { const pl = !!game.world.cam.tplan; menu(b, [item('gallery', faces.mode === 'gallery' ? 'Quitter la galerie' : 'Voir tous les visages', () => faces.toggle(), { hint: 'G' }), item(pl ? 'cube' : 'plan', pl ? 'Vue en volume' : 'Vue de dessus', togglePlan, { hint: 'V' }), item('full', document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran', full, { hint: 'F' }), item('share', 'Inviter du monde', invite), el('hr'), item('settings', 'Réglages', () => panel.show('settings')), item('help', 'Raccourcis clavier', keysHelp, { hint: '?' })], { up: true, align: 'end' }); }
+  function moreMenu(b) { const pl = !!game.world.cam.tplan; menu(b, [item('gallery', faces.mode === 'gallery' ? 'Quitter la galerie' : 'Voir tous les visages', () => faces.toggle(), { hint: 'G' }), item(pl ? 'cube' : 'plan', pl ? 'Vue en volume' : 'Vue de dessus', togglePlan, { hint: 'V' }), item('full', document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran', full, { hint: 'F' }), item('share', 'Inviter du monde', invite), el('hr'), ...(places().length > 1 ? [el('div.menu-title', {}, 'Aller'), ...places().filter((p) => !p.me).map((p) => item(PLACE[p.kind], p.name, () => visit(p.id), { hint: p.n || '' })), el('hr')] : []), item('settings', 'Réglages', () => panel.show('settings')), item('help', 'Raccourcis clavier', keysHelp, { hint: '?' })], { up: true, align: 'end' }); }
   const full = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); };
   const togglePlan = () => { const on = !game.world.cam.tplan; game.world.setPlan(on); if (on) game.world.cam.tview = Math.min(S.room.gridSize * 1.14, 22); cam(); };
   async function quit() { if (await confirm({ title: 'Quitter la salle ?', text: 'Tout est gardé. Vous pourrez revenir avec le même lien.', yes: 'Quitter' })) { leave(); closeAll(); location.href = '/'; } }
 
   /* ---- Caméra et plan ---- */
   const map = el('canvas.minimap', { title: 'Cliquer pour y aller', 'aria-label': 'Plan de la salle' }), planB = iconButton('plan', 'Vue de dessus (V)', togglePlan), back = iconButton('target', 'Revenir sur moi (C)', recenter);
-  hud.append(el('div.corner-l', {}, map), el('div.corner-r', {}, back, el('div.pile', {}, iconButton('plus', 'Se rapprocher', () => game.world.zoom(0.75)), iconButton('minus', 'S\'éloigner', () => game.world.zoom(1.33))), el('div.pile', {}, iconButton('rotL', 'Tourner la vue', () => turn(-1)), iconButton('rotR', 'Tourner la vue', () => turn(1))), planB)); new Minimap(map);
+  const spots = el('div.places'); hud.append(el('div.corner-l', {}, spots, map), el('div.corner-r', {}, back, el('div.pile', {}, iconButton('plus', 'Se rapprocher', () => game.world.zoom(0.75)), iconButton('minus', 'S\'éloigner', () => game.world.zoom(1.33))), el('div.pile', {}, iconButton('rotL', 'Tourner la vue', () => turn(-1)), iconButton('rotR', 'Tourner la vue', () => turn(1))), planB)); new Minimap(map);
   const turn = (d) => { const w = game.world; w.rotate(d * Math.PI / 2); if (w.cam.tplan) w.cam.taz = Math.round(w.cam.taz / (Math.PI / 2)) * (Math.PI / 2); else w.snapAz(); };
   const cam = () => { back.classList.toggle('pulse', game.free); planB.classList.toggle('on', !!game.world.cam.tplan); }; bus.on('camera', cam); bus.on('mode', cam); bus.on('follow', (p) => { cam(); ctxPaint(); if (p) toast('Vous suivez ' + p.pseudo + '. Bougez pour arrêter.', { icon: 'target' }); });
 
+  // Les lieux, et combien de monde s'y trouve. Un clic, et on y marche.
+  const PLACE = { main: 'room', terrace: 'coffee', closed: 'people' }, rows = new Map(); let listed = '';
+  function placesPaint() {
+    if (!S.me || !S.online || !spots.offsetParent) return; const l = places(), sig = l.map((p) => p.id + p.name).join('|');
+    if (sig !== listed) { listed = sig; rows.clear(); spots.hidden = l.length < 2; fill(spots, l.map((p) => { const n = el('b'), b = el('button.place.' + p.kind, { type: 'button', data: { place: p.id || 'main' }, onclick: () => { visit(p.id); b.blur(); } }, ic(PLACE[p.kind], 15), el('span', {}, p.name), n); rows.set(p.id, { b, n }); return b; })); }
+    for (const p of l) { const r = rows.get(p.id), k = p.n + '/' + p.me; if (r.k === k) continue; r.k = k; r.n.textContent = p.n || ''; r.b.classList.toggle('here', p.me); r.b.title = p.me ? 'Vous êtes ici' : 'Aller : ' + p.name + (p.n ? ' (' + plural(p.n, 'personne') + ')' : ''); }
+  }
+  setInterval(placesPaint, 400); bus.on('space', placesPaint);
+
   /* ---- État affiché ---- */
-  const talkers = () => names([...new Set(game.context.people.map(person).filter(Boolean).map((p) => p.pseudo))].slice(0, 3)) + (game.context.people.length > 3 ? ' et ' + (game.context.people.length - 3) + ' autres' : '');
+  const talkers = () => { const l = [...new Set(game.context.people.map(person).filter(Boolean).map((p) => p.pseudo))], more = l.length - 3; return more > 0 ? l.slice(0, 3).join(', ') + ' et ' + plural(more, 'autre') : names(l); };
   function ctxPaint() {
     const c = game.context, m = S.me; if (!m) return; let i = 'sound', t = '', k = c.kind; const n = c.listeners.length;
-    if (k === 'broadcast') { i = 'horn'; t = 'Annonce : toute la salle vous entend'; } else if (k === 'stage') { i = 'horn'; t = n ? 'Sur l\'estrade : toute la salle vous entend' : 'Sur l\'estrade'; } else if (k === 'closed') { i = 'lock'; t = c.people.length ? c.zone.name + ' : avec ' + talkers() + ', personne d\'autre n\'entend' : c.zone.name + ' : personne n\'entend de l\'extérieur'; } else if (k === 'zone') { i = 'people'; t = c.people.length ? c.zone.name + ' : avec ' + talkers() : c.zone.name + ' : vous y êtes seul'; } else if (k === 'near') { i = 'chat'; t = 'Vous parlez avec ' + talkers(); } else { i = 'walk'; t = !S.people.size ? 'Personne d\'autre pour l\'instant. Invitez du monde.' : 'Approchez-vous de quelqu\'un pour lui parler'; }
+    if (k === 'broadcast') { i = 'horn'; t = 'Annonce : toute la salle vous entend'; } else if (k === 'stage') { i = 'horn'; t = n ? 'Sur l\'estrade : toute la salle vous entend' : 'Sur l\'estrade'; } else if (k === 'closed') { i = 'lock'; t = c.people.length ? c.zone.name + ' : avec ' + talkers() + ', personne d\'autre n\'entend' : c.zone.name + ' : personne n\'entend de l\'extérieur'; } else if (k === 'zone') { i = 'people'; t = c.people.length ? c.zone.name + ' : avec ' + talkers() : c.zone.name + ' : vous y êtes seul'; } else if (k === 'near') { i = c.zone ? 'coffee' : 'chat'; t = (c.zone ? c.zone.name + ' : vous parlez avec ' : 'Vous parlez avec ') + talkers(); } else if (c.zone && S.people.size) { i = 'coffee'; t = c.zone.name + ' : approchez-vous de quelqu\'un pour discuter'; } else { i = 'walk'; t = !S.people.size ? 'Personne d\'autre pour l\'instant. Invitez du monde.' : 'Approchez-vous de quelqu\'un pour lui parler'; }
     if (m.muted && (k !== 'alone')) t += ' · micro coupé'; const h = c.hearing.map(person).filter((p) => p && (p.broadcasting || p.stage) && !c.people.includes(p.id)); if (k === 'alone' && h.length) { i = 'horn'; t = 'Vous écoutez ' + names(h.map((p) => p.pseudo).slice(0, 2)); }
     ctx.className = 'ctx ' + k + (m.muted ? ' muted' : ''); if (ctx.dataset.i !== i) { ctx.dataset.i = i; ctxIcon.innerHTML = icon(i, 17); } ctxText.textContent = t;
   }
