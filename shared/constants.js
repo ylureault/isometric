@@ -6,7 +6,7 @@ const CONSTANTS = {
 
   GRID_MIN: 10,
   GRID_MAX: 100,
-  GRID_DEFAULT: 20,
+  GRID_DEFAULT: 26,
 
   MAX_PARTICIPANTS: 50,
   MAX_ROOMS: 200,
@@ -43,7 +43,7 @@ const CONSTANTS = {
   RATE_LIMIT_GENERIC: 20,
   RATE_LIMIT_CHAT_MS: 400,
 
-  ENVIRONMENTS: ['open-space', 'bureau', 'salle-de-conference', 'coworking', 'world-cafe', 'forum-ouvert', 'cercle', 'fishbowl', '1-2-4-all'],
+  ENVIRONMENTS: ['commun', 'open-space', 'bureau', 'salle-de-conference', 'coworking', 'world-cafe', 'forum-ouvert', 'cercle', 'fishbowl', '1-2-4-all'],
 
   DEFAULT_COLORS: {
     skin: '#f4c9a3',

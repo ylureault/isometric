@@ -120,6 +120,7 @@ module.exports = function mountRealtime(io, rm) {
         you: rm.publicParticipant(p),
         room: r.room,
         participants: rm.getParticipantsList(roomId).filter((o) => o.socketId !== socket.id),
+        annexes: room.annexes,
         furniture: room.furniture,
         theme: r.theme,
         chat: r.chat,
@@ -251,9 +252,10 @@ module.exports = function mountRealtime(io, rm) {
 
     const layout = () => {
       const r = rm.rooms.get(roomId);
-      all('layout-changed', { environment: r.environment, gridSize: r.gridSize, furniture: r.furniture, theme: r.theme });
+      all('layout-changed', { environment: r.environment, gridSize: r.gridSize, annexes: r.annexes, furniture: r.furniture, theme: r.theme });
       for (const [sid, p] of r.participants) io.to(sid).emit('force-moved', { x: p.x, y: p.y, quiet: true });
     };
+    on('reset-layout', () => { const r = rm.resetLayout(roomId, socket.id); if (r.success) layout(); return r; });
     on('change-environment', (d) => { const r = rm.changeEnvironment(roomId, socket.id, d.environment); if (r.success) layout(); return r; });
     on('resize-grid', (d) => { const r = rm.resizeGrid(roomId, socket.id, d.size); if (r.success) layout(); return r; });
 

@@ -56,6 +56,18 @@ const Environments = {
     filingCabinet: { name: 'Classeur', width: 1, height: 1, solid: true, body: [0.55, 0.6], tall: 1.2, hidden: true, cat: 'ambiance' },
     conferencePhone: { name: 'Téléphone de conférence', width: 1, height: 1, solid: true, body: [0.4, 0.4], tall: 0.8, hidden: true, cat: 'ambiance' },
     trashBin: { name: 'Corbeille', width: 1, height: 1, solid: true, body: [0.35, 0.35], tall: 0.4, hidden: true, cat: 'ambiance' },
+
+    /* ---- Dehors ---- */
+    coffeeBar: { name: 'Comptoir à café', width: 4, height: 1, solid: true, body: [3.6, 0.95], tall: 2.5, cat: 'dehors', hint: 'Le point de départ de toutes les pauses' },
+    parasolTable: { name: 'Table à parasol', width: 2, height: 2, solid: true, body: [1.1, 1.1], tall: 2.6, isRound: true, isShade: true, cat: 'dehors' },
+    bistroTable: { name: 'Table de bistrot', width: 1, height: 1, solid: true, body: [0.7, 0.7], tall: 0.75, isRound: true, cat: 'dehors' },
+    gardenChair: { name: 'Chaise de jardin', width: 1, height: 1, solid: true, body: [0.5, 0.5], tall: 0.9, seats: [[0, 0.02]], cat: 'dehors' },
+    gardenCouch: { name: 'Canapé de jardin', width: 2, height: 1, solid: true, body: [1.8, 0.8], tall: 0.75, seats: [[-0.42, 0.08], [0.42, 0.08]], cat: 'dehors' },
+    bench: { name: 'Banc', width: 2, height: 1, solid: true, body: [1.8, 0.55], tall: 0.8, seats: [[-0.42, 0.06], [0.42, 0.06]], cat: 'dehors' },
+    firePit: { name: 'Brasero', width: 1, height: 1, solid: true, body: [0.85, 0.85], tall: 0.5, isRound: true, isLamp: true, glow: [0.62, 1.5, '#ff9d45'], cat: 'dehors' },
+    tree: { name: 'Arbre', width: 1, height: 1, solid: true, body: [0.8, 0.8], tall: 3.2, isPlant: true, cat: 'dehors' },
+    planter: { name: 'Jardinière', width: 2, height: 1, solid: true, body: [1.8, 0.5], tall: 0.8, isPlant: true, cat: 'dehors' },
+
     clock: { name: 'Horloge', width: 1, height: 1, solid: true, body: [0.5, 0.3], tall: 1.9, hidden: true, cat: 'ambiance' },
   },
 
@@ -65,6 +77,7 @@ const Environments = {
     { id: 'tables', name: 'Tables' },
     { id: 'assises', name: 'S\'asseoir' },
     { id: 'ambiance', name: 'Ambiance' },
+    { id: 'dehors', name: 'Terrasse' },
   ],
 
   /* ===== Petites aides de composition ===== */
@@ -126,6 +139,16 @@ const Environments = {
       : [this._at('smallStage', c, 1.4, 0), this._at('screen', c, 0.45, 0)];
   },
 
+  // `count` chaises en arc de cercle, tournées vers (cx, cy), au sud de ce point.
+  _arc(cx, cy, radius, count, spread) {
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      const a = Math.PI / 2 + (count > 1 ? i / (count - 1) - 0.5 : 0) * spread, x = cx + Math.cos(a) * radius, y = cy + Math.sin(a) * radius;
+      out.push(this._at('chair', x, y, Math.atan2(cx - x, cy - y) * 180 / Math.PI));
+    }
+    return out;
+  },
+
   _corners(gs, types) {
     const t = types || ['plant', 'plant', 'plant', 'palmTree'];
     const spots = [[0.7, 0.7], [gs - 0.7, 0.7], [0.7, gs - 0.7], [gs - 0.7, gs - 0.7]];
@@ -133,6 +156,28 @@ const Environments = {
   },
 
   presets: {
+    // Le lieu commun à toutes les salles. La terrasse et les trois salles de
+    // réunion viennent autour (voir WINGS dans shared/space.js) ; les murs restent
+    // donc dégagés devant leurs portes, et le milieu reste libre pour circuler.
+    'commun': {
+      name: 'L\'espace commun',
+      floorColor1: '#e6dcc8', floorColor2: '#ddd1ba', wallColor: '#f4efe4',
+      description: 'Une grande pièce avec estrade, une terrasse pour la pause café et trois salles de réunion.',
+      furniture(gs) {
+        const E = Environments, c = gs / 2, far = gs - 4.5, roomy = gs >= 22;
+        const out = [].concat(E._scene(gs, true), E._corners(gs, ['plant', 'palmTree', 'palmTree', 'plant']));
+        // Un petit amphithéâtre face à l'estrade.
+        if (gs >= 16) out.push(...E._arc(c, 0.4, 6.1, roomy ? 7 : 5, roomy ? 1.35 : 1.1)); if (roomy) out.push(...E._arc(c, 0.4, 7.5, 8, 1.35));
+        out.push(E._at('whiteboard', c + 4.6, 0.5, 0));
+        out.push(E._at('zoneMarker', 5, 5.5, 0, { label: 'Table ronde' }), ...E._tableSet('roundTable', 5, 5.5, 4), E._at('postItBoard', 0.5, 5.5, 90));
+        if (gs >= 14) out.push(E._at('zoneMarker', 5, far, 0, { label: 'Le salon' }), ...E._lounge(5, far), E._at('lamp', 2.2, far - 2.8, 0));
+        if (roomy) {
+          out.push(...E._tableSet('workTable', gs - 5, far, 6), E._at('flipchart', gs - 1, far - 0.2, 270));
+          out.push(E._at('highTable', gs - 5.6, 7.2, 0), E._at('highTable', gs - 3.4, 6, 0), E._at('highTable', gs - 3.8, 8.4, 0));
+        }
+        return out;
+      },
+    },
     'open-space': {
       name: 'Open space',
       floorColor1: '#e6dcc8', floorColor2: '#ddd1ba', wallColor: '#f4efe4',

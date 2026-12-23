@@ -44,13 +44,14 @@ class RoomManager {
 
   _blankRoom(id) {
     return {
-      id, name: 'Salle', environment: 'open-space', gridSize: CONSTANTS.GRID_DEFAULT,
+      id, name: 'Salle', environment: 'commun', gridSize: CONSTANTS.GRID_DEFAULT,
       creatorSocketId: null, creatorClaimed: false,
       creatorToken: crypto.randomBytes(16).toString('hex'),
       participants: new Map(),
       members: new Map(),      // clientId → ce qu'on retient d'une personne entre deux visites
       kicked: new Map(),       // clientId → fin de l'exclusion
       furniture: [], furnished: false, customized: false,
+      annexes: [],             // la terrasse et les salles de réunion : { id, side, size, layout, name, at, door }
       theme: { floorColor1: null, floorColor2: null, bgColor: '#0a0a1a', glowColor: '#7eb8da', mode: 'dark', preset: null },
       themePresets: new Map(),
       shares: new Map(),       // socketId → partage d'écran en cours
@@ -75,7 +76,7 @@ class RoomManager {
 
     const room = this._blankRoom(roomId);
     room.name = text(String(config.name || ''), 60) || 'Salle';
-    room.environment = CONSTANTS.ENVIRONMENTS.includes(config.environment) ? config.environment : 'open-space';
+    room.environment = CONSTANTS.ENVIRONMENTS.includes(config.environment) ? config.environment : 'commun';
     room.gridSize = clamp(parseInt(config.gridSize) || CONSTANTS.GRID_DEFAULT, CONSTANTS.GRID_MIN, CONSTANTS.GRID_MAX);
     room.password = typeof config.password === 'string' && config.password ? config.password.slice(0, 100) : null;
     this.rooms.set(roomId, room);
@@ -100,7 +101,7 @@ class RoomManager {
       creatorToken: room.creatorToken, creatorClaimed: room.creatorClaimed,
       inviteCode: room.inviteCode, password: room.password, closed: room.closed, locked: room.locked,
       theme: room.theme, themePresets: [...room.themePresets],
-      furniture: room.furniture, furnished: room.furnished, customized: room.customized,
+      furniture: room.furniture, furnished: room.furnished, customized: room.customized, annexes: room.annexes,
       whiteboards: [...room.whiteboards.values()].map((wb) => ({
         id: wb.id, title: wb.title || null, template: wb.template || null,
         strokes: wb.strokes, texts: wb.texts, postits: wb.postits,
@@ -128,6 +129,7 @@ class RoomManager {
     room.furnished = !!snap.furnished;
     room.customized = !!snap.customized;
     room.furniture = Array.isArray(snap.furniture) ? snap.furniture : [];
+    room.annexes = Array.isArray(snap.annexes) ? snap.annexes : [];
     room.themePresets = new Map(snap.themePresets || []);
     room.tableNotes = new Map(snap.tableNotes || []);
     room.members = new Map(snap.members || []);
@@ -143,7 +145,24 @@ class RoomManager {
       room.whiteboards.set(b.id, b);
     }
     if (!(snap.v >= SNAPSHOT_VERSION)) this._migrate(room, snap);
+    if (!Array.isArray(snap.annexes)) this._extend(room);
     return room;
+  }
+
+  // Salles d'avant la terrasse et les salles de réunion : le lieu s'agrandit
+  // autour d'elles. Un aménagement fait à la main ne bouge pas ; sinon la grande
+  // pièce prend le plan commun. Les tableaux gardent leur contenu dans les deux cas.
+  _extend(room) {
+    if (!room.customized) { room.environment = 'commun'; room.gridSize = Math.max(CONSTANTS.GRID_DEFAULT, room.gridSize); }
+    if (!room.furnished) return;
+    if (!room.customized) this._applyPreset(room);
+    this._addWings(room);
+  }
+  _addWings(room) {
+    const gs = room.gridSize;
+    room.annexes = Space.wings(room.environment, gs, room.furniture);
+    room.furniture = Space.freeDoors(room.furniture, gs, room.annexes).concat(...room.annexes.map((a) => Space.annexLayout(a, gs)));
+    this._furnitureChanged(room);
   }
 
   // Salles d'avant la version 3 : tables et sous-salles étaient des objets à
@@ -172,6 +191,7 @@ class RoomManager {
   furnish(room) {
     if (room.furnished) return room;
     this._applyPreset(room);
+    this._addWings(room);
     // Anciens tableaux « wb_whiteboard_12 » : rattachés, dans l'ordre, aux
     // tableaux du nouveau plan.
     for (const type of ['whiteboard', 'postItBoard']) {
@@ -193,7 +213,7 @@ class RoomManager {
     for (const f of room.furniture) {
       if (!isPreset(f)) continue;
       const id = boardIdOf(f), wb = id && room.whiteboards.get(id);
-      if (wb && (wb.strokes.length || wb.texts.length || wb.postits.length)) (boards[f.type] = boards[f.type] || []).push(id);
+      if (wb && boardHasContent(wb)) (boards[f.type] = boards[f.type] || []).push(id);
     }
     const out = kept.slice();
     for (const f of Space.layout(room.environment, room.gridSize)) {
@@ -215,7 +235,7 @@ class RoomManager {
   _furnitureChanged(room) { room._space = null; }
 
   spaceOf(room) {
-    if (!room._space) room._space = Space.build(room.furniture, room.gridSize);
+    if (!room._space) room._space = Space.build(room.furniture, room.gridSize, room.annexes);
     return room._space;
   }
 
@@ -317,7 +337,7 @@ class RoomManager {
     this._cancelRoomCleanup(roomId);
 
     const mem = (clientId && room.members.get(clientId)) || (previous && { x: previous.x, y: previous.y }) || null;
-    const gs = room.gridSize;
+    const b = this.spaceOf(room).bounds, mid = Math.floor(room.gridSize / 2);
     const colors = cleanColors(data.colors, CONSTANTS.DEFAULT_COLORS);
     const participant = {
       socketId, clientId,
@@ -325,8 +345,8 @@ class RoomManager {
       colors,
       accessory: typeof data.accessory === 'string' && data.accessory.length <= 30 ? data.accessory : 'none',
       hairStyle: HAIR_STYLES.includes(data.hairStyle) ? data.hairStyle : 'court',
-      x: clamp(num(mem && mem.x, num(data.x, Math.floor(gs / 2))), 0, gs - 0.5),
-      y: clamp(num(mem && mem.y, num(data.y, Math.floor(gs / 2))), 0, gs - 0.5),
+      x: clamp(num(mem && mem.x, num(data.x, mid)), b.x0, b.x1 - 0.5),
+      y: clamp(num(mem && mem.y, num(data.y, mid)), b.y0, b.y1 - 0.5),
       direction: { dx: 0, dy: 1 }, isWalking: false, pose: 'stand',
       role: isCreator ? 'creator' : 'participant',
       isAdmin: isCreator || !!(mem && mem.isAdmin),
@@ -414,9 +434,9 @@ class RoomManager {
   updatePosition(roomId, socketId, data) {
     const p = this._person(roomId, socketId);
     if (!p) return null;
-    const gs = this.rooms.get(roomId).gridSize;
-    p.x = clamp(num(data.x, p.x), 0, gs - 0.5);
-    p.y = clamp(num(data.y, p.y), 0, gs - 0.5);
+    const b = this.spaceOf(this.rooms.get(roomId)).bounds;
+    p.x = clamp(num(data.x, p.x), b.x0, b.x1 - 0.5);
+    p.y = clamp(num(data.y, p.y), b.y0, b.y1 - 0.5);
     if (data.direction && typeof data.direction === 'object') {
       const dx = Number(data.direction.dx), dy = Number(data.direction.dy);
       if (isFinite(dx) && isFinite(dy)) p.direction = { dx: clamp(dx, -1, 1), dy: clamp(dy, -1, 1) };
@@ -469,7 +489,7 @@ class RoomManager {
       maxParticipants: CONSTANTS.MAX_PARTICIPANTS,
       closed: room.closed, locked: room.locked, hasPassword: !!room.password,
       inviteCode: room.inviteCode, createdAt: room.createdAt, audioRadius: room.audioRadius,
-      theme: room.theme && room.theme.preset,
+      theme: room.theme && room.theme.preset, annexes: room.annexes,
     };
   }
 
@@ -589,7 +609,9 @@ class RoomManager {
     if (!CONSTANTS.ENVIRONMENTS.includes(env)) return { error: 'invalid_environment' };
     room.environment = env;
     room.theme.floorColor1 = room.theme.floorColor2 = null;
+    const parts = this._detachAnnexes(room);
     if (room.furnished) this._applyPreset(room);
+    this._attachAnnexes(room, parts);
     this._unstick(room);
     this._persist(roomId);
     return { success: true };
@@ -599,6 +621,7 @@ class RoomManager {
     const { room, error } = this._admin(roomId, requesterId);
     if (error) return { error };
     const size = clamp(parseInt(newSize) || CONSTANTS.GRID_DEFAULT, CONSTANTS.GRID_MIN, CONSTANTS.GRID_MAX), oldSize = room.gridSize;
+    const parts = this._detachAnnexes(room);
     room.gridSize = size;
     if (room.furnished) {
       if (!room.customized) this._applyPreset(room);
@@ -612,7 +635,7 @@ class RoomManager {
         room.furniture = room.furniture.filter((f) => !(String(f.id).startsWith('furn_init_') && Space.overlapsZone(room.furniture, f)));
       }
     }
-    this._furnitureChanged(room);
+    this._attachAnnexes(room, parts);
     const repositioned = this._unstick(room);
     this._persist(roomId);
     return { success: true, newSize: size, oldSize, repositioned };
@@ -627,6 +650,63 @@ class RoomManager {
       if (q) { p.x = q.x; p.y = q.y; p.pose = 'stand'; moved.push(sid); }
     }
     return moved;
+  }
+
+  /* ================= Terrasse et salles de réunion ================= */
+
+  // Met de côté chaque annexe avec son mobilier, repéré depuis son coin : la
+  // grande salle peut changer de taille ou de plan sans rien emporter.
+  _detachAnnexes(room) {
+    const gs = room.gridSize;
+    return room.annexes.map((annex) => {
+      const b = Space.annexBox(annex, gs), items = room.furniture.filter((f) => Space.homeOf(f, gs, [annex]));
+      room.furniture = room.furniture.filter((f) => !items.includes(f));
+      return { annex, along: b.along, items: items.map((f) => ({ f, dx: f.x - b.x0, dy: f.y - b.y0 })), offset: annex.door - annex.at };
+    });
+  }
+
+  _attachAnnexes(room, parts) {
+    const gs = room.gridSize;
+    for (const part of parts) {
+      const { annex, items, offset } = part;
+      const along = Math.min(Space.ANNEX_SIZES[annex.size].along, gs), fits = annex.at + along <= gs && annex.door <= gs - 1;
+      // Même endroit si la porte y donne encore sur un passage libre.
+      if (!fits || room.furniture.some((f) => Space.blocksDoor(f, gs, [annex]))) { const s = Space.annexSpot(room.furniture, gs, annex.side, annex.size, offset); annex.at = s.at; annex.door = s.door; }
+      const b = Space.annexBox(annex, gs);
+      for (const { f, dx, dy } of items) { f.x = b.x0 + dx; f.y = b.y0 + dy; }
+      if (b.along === part.along) continue;
+      // La pièce n'a plus la même longueur : elle est remeublée, ce qui a été ajouté reste.
+      const fresh = Space.annexLayout(annex, gs), mine = items.map((i) => i.f).filter((f) => !f.id.startsWith('furn_' + annex.id + '_'));
+      part.items = fresh.map((f) => ({ f }));
+      for (const f of mine) { const { x, y } = Space.keepIn(f, gs, [annex]), at = Object.assign(f, { x, y }); part.items.push({ f: Space.relocate(at, part.items.map((i) => i.f), gs, [annex]) || at }); }
+    }
+    for (const { items } of parts) room.furniture.push(...items.map((i) => i.f));
+    room.furniture = Space.freeDoors(room.furniture, gs, room.annexes);
+    this._furnitureChanged(room);
+  }
+
+  // Le lieu comme au premier jour. Ce qui est écrit reste : chaque tableau rempli
+  // retrouve un support du même type, ou garde le sien s'il n'y en a plus de libre.
+  resetLayout(roomId, requesterId) {
+    const { room, error } = this._admin(roomId, requesterId);
+    if (error) return { error };
+    const written = (f) => { const id = boardIdOf(f), wb = id && room.whiteboards.get(id); return !!wb && boardHasContent(wb); };
+    const old = room.furniture.filter((f) => written(f) || room.tableNotes.has(f.id)), taken = new Set();
+    const plan = Space.place('commun', CONSTANTS.GRID_DEFAULT), gs = CONSTANTS.GRID_DEFAULT;
+    Object.assign(room, { environment: 'commun', gridSize: gs, annexes: plan.annexes, furniture: plan.furniture, furnished: true, customized: false });
+    room.theme.floorColor1 = room.theme.floorColor2 = null;
+    const host = (o, f, id) => { if (id !== 'wb_' + o.id) o.boardId = id; if (f.label) o.label = f.label; taken.add(o.id); };
+    const rest = old.filter((f) => { const o = room.furniture.find((q) => q.id === f.id && q.type === f.type); if (o) host(o, f, boardIdOf(f)); return !o; });
+    for (const f of rest) {
+      const o = !room.tableNotes.has(f.id) && room.furniture.find((q) => q.type === f.type && !taken.has(q.id) && !written(q));
+      if (o) { host(o, f, boardIdOf(f)); continue; }
+      const at = Object.assign({}, f, Space.keepIn(f, gs, room.annexes)); delete at.home;
+      room.furniture.push(Space.relocate(at, room.furniture, gs, room.annexes, gs) || at);
+    }
+    this._furnitureChanged(room);
+    this._unstick(room);
+    this._persist(roomId);
+    return { success: true };
   }
 
   /* ================= Mobilier et espaces ================= */
@@ -682,10 +762,11 @@ class RoomManager {
     if (data.door !== undefined) item.door = [0, 1, 2, 3].includes(data.door) ? data.door : undefined;
     if (data.x !== undefined || item.x === undefined) item.x = num(Number(data.x), 0);
     if (data.y !== undefined || item.y === undefined) item.y = num(Number(data.y), 0);
-    const f = Space.footprint(item);
-    item.x = Math.round(clamp(item.x, 0, Math.max(0, gs - f.w)) * 4) / 4;
-    item.y = Math.round(clamp(item.y, 0, Math.max(0, gs - f.h)) * 4) / 4;
-    if (Space.overlapsZone(room.furniture, item)) return { error: 'zone_overlap' };
+    const q = Space.keepIn(item, gs, room.annexes);
+    item.x = Math.round(q.x * 4) / 4;
+    item.y = Math.round(q.y * 4) / 4;
+    if (Space.overlapsZone(room.furniture, item, gs, room.annexes)) return { error: 'zone_overlap' };
+    if (['x', 'y', 'rotation', 'width', 'height', 'door', 'type'].some((k) => data[k] !== undefined) && Space.blocksDoor(item, gs, room.annexes)) return { error: 'door_blocked' };
     return {};
   }
 
@@ -1015,13 +1096,13 @@ class RoomManager {
   startShare(roomId, socketId, data) {
     const p = this._person(roomId, socketId);
     if (!p) return { error: 'not_in_room' };
-    const room = this.rooms.get(roomId), stage = !!this.spaceOf(room).stageAt(p.x, p.y);
+    const room = this.rooms.get(roomId), stage = !!this.spaceOf(room).stageAt(p.x, p.y), b = this.spaceOf(room).bounds;
     const share = {
       socketId, pseudo: p.pseudo,
       // Montrer à toute la salle, c'est pour l'animateur ou celui qui est sur l'estrade.
       scope: data && data.scope === 'room' && (p.isAdmin || stage) ? 'room' : 'group',
       screenId: data && typeof data.screenId === 'string' && room.furniture.some((f) => f.id === data.screenId) ? data.screenId : null,
-      x: clamp(num(data && data.x, p.x), 0, room.gridSize), y: clamp(num(data && data.y, p.y), 0, room.gridSize),
+      x: clamp(num(data && data.x, p.x), b.x0, b.x1), y: clamp(num(data && data.y, p.y), b.y0, b.y1),
       rotation: num(data && data.rotation, 0),
     };
     room.shares.set(socketId, share);
@@ -1086,6 +1167,7 @@ function boardIdOf(item) {
   return def && (def.isBoard || def.isWorkTable) ? item.boardId || 'wb_' + item.id : null;
 }
 
+const boardHasContent = (wb) => !!(wb.strokes.length || wb.texts.length || wb.postits.length);
 function publicPostit(p) { const { voters, ...rest } = p; return rest; }
 
 // Ne garde que des champs connus et bornés : un client bricolé ne peut ni

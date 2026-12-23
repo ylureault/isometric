@@ -212,9 +212,61 @@ describe('Mobilier et espaces', () => {
     rm.addFurniture('r1', 'own', { type: 'desk', x: 27, y: 27 });
     rm.updatePosition('r1', 'own', { x: 29, y: 29 });
     rm.resizeGrid('r1', 'own', 14);
-    for (const f of room.furniture) { const b = Space.footprint(f); expect(b.x1).toBeLessThanOrEqual(14.01); expect(b.y1).toBeLessThanOrEqual(14.01); }
+    // Chaque meuble est dans la grande pièce, sinon tout entier dans une annexe.
+    for (const f of room.furniture) {
+      const b = Space.footprint(f), inside = (a) => b.x0 >= a.x0 - 0.01 && b.y0 >= a.y0 - 0.01 && b.x1 <= a.x1 + 0.01 && b.y1 <= a.y1 + 0.01;
+      expect([{ x0: 0, y0: 0, x1: 14, y1: 14 }, ...rm.spaceOf(room).annexes].some(inside)).toBe(true);
+      expect(Space.blocksDoor(f, 14, room.annexes)).toBe(false);
+    }
     const p = room.participants.get('own');
     expect(rm.spaceOf(room).isFree(p.x, p.y)).toBe(true);
+  });
+});
+
+describe('Terrasse et salles de réunion', () => {
+  test('elles sont là d\'office, sans rien à créer', () => {
+    const room = rm.createRoom('neuve', { name: 'Neuve' });
+    rm.furnish(room);
+    expect(room).toMatchObject({ environment: 'commun', gridSize: 26, customized: false });
+    expect(room.annexes.map((a) => a.name)).toEqual(['Pause café', 'Salle Simone', 'Salle Piaf', 'Salle Coltrane']);
+    expect(rm.getRoomInfo('neuve').annexes).toHaveLength(4);
+  });
+  test('on y entre, on s\'y assoit, on y pose un meuble, mais jamais devant une porte', () => {
+    const room = setup({ gridSize: 26 }); rm.furnish(room);
+    const box = rm.spaceOf(room).annexes.find((a) => a.id === 'annexe_ouest');
+    rm.updatePosition('r1', 'own', { x: box.cx + 2.2, y: box.cy });
+    expect(room.participants.get('own').x).toBeLessThan(0);
+    const r = rm.addFurniture('r1', 'own', { type: 'pouf', x: box.x1 - 1.5, y: box.y1 - 3 });
+    expect(r.item.x).toBeLessThan(0);
+    expect(rm.addFurniture('r1', 'own', { type: 'pouf', x: 0, y: 13.5 }).error).toBe('door_blocked');
+    expect(rm.addFurniture('r1', 'own', { type: 'zoneMarker', x: box.x0 + 1, y: box.y0 + 1, width: 3, height: 3 }).error).toBe('zone_overlap');
+  });
+  test('changer de plan ou de taille garde les pièces, leurs meubles et leurs tableaux', () => {
+    const room = setup({ gridSize: 26 }); rm.furnish(room);
+    const wb = room.furniture.find((f) => f.id.startsWith('furn_annexe_nord') && f.type === 'whiteboard'), n = room.furniture.filter((f) => f.id.startsWith('furn_annexe_')).length;
+    rm.putBoardItem('r1', 'wb_' + wb.id, 'texts', { id: 't1', text: 'Chez Piaf', x: 0, y: 0 });
+    rm.resizeGrid('r1', 'own', 20); rm.changeEnvironment('r1', 'own', 'coworking');
+    expect(room.furniture.filter((f) => f.id.startsWith('furn_annexe_'))).toHaveLength(n);
+    expect(rm.board('r1', 'wb_' + room.furniture.find((f) => f.id === wb.id).id).texts[0].text).toBe('Chez Piaf');
+    for (const f of room.furniture) expect(Space.blocksDoor(f, 20, room.annexes)).toBe(false);
+  });
+  test('remettre le lieu d\'origine range tout, sans perdre ce qui est écrit', () => {
+    const room = setup({ gridSize: 20, environment: 'bureau' }); rm.furnish(room);
+    const add = (type, x, y) => rm.addFurniture('r1', 'own', { type, x, y }).item;
+    const put = (f, t) => rm.putBoardItem('r1', f.boardId || 'wb_' + f.id, 'texts', { id: 't' + t, text: t, x: 0, y: 0 });
+    for (const f of room.furniture.filter((o) => o.type === 'whiteboard')) put(f, 'plan ' + f.id);
+    const extra = ['a', 'b', 'c', 'd'].map((t, i) => { const f = add('whiteboard', 9 + (i % 2) * 3, 12 + (i > 1 ? 2 : 0)); put(f, t); return f; });
+    const table = add('workTable', 6, 15); rm.updateTableNotes('r1', table.id, 'À garder', 'own'); add('desk', 15, 17);
+    expect(rm.resetLayout('r1', 'personne').error).toBe('not_admin');
+    expect(rm.resetLayout('r1', 'own').success).toBe(true);
+    expect(room).toMatchObject({ environment: 'commun', gridSize: 26, customized: false });
+    expect(room.furniture.some((f) => f.type === 'desk')).toBe(false);
+    const shown = room.furniture.filter((f) => f.type === 'whiteboard').flatMap((f) => { const b = rm.board('r1', f.boardId || 'wb_' + f.id); return b ? b.texts.map((t) => t.text) : []; });
+    for (const t of ['a', 'b', 'c', 'd']) expect(shown).toContain(t);
+    expect(room.furniture.some((f) => f.id === table.id)).toBe(true);
+    expect(rm.getTableNotes('r1', table.id).content).toBe('À garder');
+    for (const f of room.furniture) expect(Space.blocksDoor(f, 26, room.annexes)).toBe(false);
+    expect(extra).toHaveLength(4);
   });
 });
 
@@ -409,6 +461,26 @@ describe('Persistance', () => {
     expect(a.board('vieille', by('whiteboard')[0].boardId).strokes[0].id).toBeTruthy();
     // Quelqu'un ne peut toujours pas s'emparer d'une salle existante
     expect(a.joinRoom('vieille', 'x', { pseudo: 'X', isCreator: true }).participant.isAdmin).toBe(false);
+    // Aménagée à la main : la grande pièce ne bouge pas, la terrasse et les salles arrivent autour.
+    expect(room).toMatchObject({ environment: 'open-space', gridSize: 20 });
+    expect(room.annexes).toHaveLength(4);
+    expect(room.furniture.find((f) => f.id === 'table_1')).toMatchObject({ x: 9, y: 10 });
     a.destroy();
+  });
+
+  test('une salle jamais aménagée à la main passe au lieu commun, tableaux compris', () => {
+    const a = open(), room = a.createRoom('nue', { name: 'Nue', environment: 'open-space', gridSize: 16 });
+    a.furnish(room);
+    const wb = room.furniture.find((f) => f.type === 'whiteboard');
+    a.putBoardItem('nue', wb.boardId || 'wb_' + wb.id, 'texts', { id: 't1', text: 'Avant', x: 0, y: 0 });
+    a.flush(); a.destroy();
+    const file = path.join(dir, 'nue.json'), snap = JSON.parse(fs.readFileSync(file, 'utf8'));
+    snap.furniture = snap.furniture.filter((f) => !f.id.startsWith('furn_annexe_')); delete snap.annexes;
+    fs.writeFileSync(file, JSON.stringify(snap));
+    const b = open(), back = b.getRoom('nue');
+    expect(back).toMatchObject({ environment: 'commun', gridSize: 26 });
+    expect(back.annexes).toHaveLength(4);
+    expect(back.furniture.filter((f) => f.type === 'whiteboard').some((f) => (b.board('nue', f.boardId || 'wb_' + f.id) || { texts: [] }).texts.some((t) => t.text === 'Avant'))).toBe(true);
+    b.destroy();
   });
 });
