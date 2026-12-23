@@ -44,7 +44,7 @@ async function enter(roomId, extra) {
 
 describe('Pages et API', () => {
   test('santé, accueil, salle et lien court', async () => {
-    expect(await (await fetch(base + '/health')).json()).toMatchObject({ status: 'ok', version: '3.0.0' });
+    expect(await (await fetch(base + '/health')).json()).toMatchObject({ status: 'ok', version: require('../package.json').version });
     const { roomId } = await create({ name: 'Codir <script>alert(1)</script>' });
     for (const url of ['/', '/client/index.html', '/r/' + roomId, '/client/room.html?room=' + roomId]) {
       const res = await fetch(base + url), html = await res.text();
