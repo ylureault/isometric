@@ -1,0 +1,433 @@
+# Guide d'usage
+
+Comment marche une salle Insuffle Espace, du premier clic à la fin de l'atelier.
+La partie technique est dans [TECHNIQUE.md](TECHNIQUE.md).
+
+<img src="../client/img/scenes/salle.jpg" alt="Une salle vue de haut, avec ses tables, son estrade et ses participants" width="760">
+
+**Sommaire**
+
+1. [L'essentiel en une minute](#1-lessentiel-en-une-minute)
+2. [Ouvrir une salle](#2-ouvrir-une-salle)
+3. [Inviter et entrer](#3-inviter-et-entrer)
+4. [Se déplacer](#4-se-déplacer)
+5. [Se parler : qui entend qui](#5-se-parler--qui-entend-qui)
+6. [Micro, caméra, réglages](#6-micro-caméra-réglages)
+7. [Montrer son écran](#7-montrer-son-écran)
+8. [Tableaux et post-it](#8-tableaux-et-post-it)
+9. [Table de travail et notes](#9-table-de-travail-et-notes)
+10. [Messages, réactions, statuts](#10-messages-réactions-statuts)
+11. [Animer](#11-animer)
+12. [Aménager](#12-aménager)
+13. [Régler la salle](#13-régler-la-salle)
+14. [Qui a le droit de faire quoi](#14-qui-a-le-droit-de-faire-quoi)
+15. [Ce qui reste, ce qui disparaît](#15-ce-qui-reste-ce-qui-disparaît)
+16. [Raccourcis clavier](#16-raccourcis-clavier)
+17. [Quand ça coince](#17-quand-ça-coince)
+18. [Limites](#18-limites)
+
+---
+
+## 1. L'essentiel en une minute
+
+- Vous êtes un personnage dans une salle. Vous cliquez au sol, il marche.
+- **Vous approchez quelqu'un, vous vous parlez.** Vous vous éloignez, sa voix baisse, puis se coupe.
+- Une table, un espace dessiné ou une salle vitrée forment un groupe à part.
+- Sur l'estrade, toute la salle vous entend.
+- Les tableaux, les écrans et les post-it sont des objets de la salle. On s'en approche et on les ouvre.
+- Pas de compte. Un lien suffit pour entrer, et le même lien marche encore des semaines après.
+
+## 2. Ouvrir une salle
+
+Sur la page d'accueil, bloc « Ouvrez la porte » :
+
+| Champ | À savoir |
+| --- | --- |
+| **Nom de la salle** | Il s'affiche à l'entrée et dans l'aperçu du lien partagé. Modifiable ensuite. |
+| **Plan de départ** | Neuf plans, décrits au chapitre 12. On peut en changer plus tard. |
+| **Taille** | De la petite équipe au grand séminaire. Modifiable ensuite, de 12 à 40 mètres de côté. |
+| **Code de création** | Il évite que n'importe qui ouvre des salles sur votre site. Il est choisi par la personne qui gère le serveur. |
+| **Mot de passe** | Facultatif. Il est demandé à chaque invité. |
+
+> **Important.** Le droit d'animer est gardé par **le navigateur qui a créé la salle**. Depuis un autre ordinateur, ou après avoir effacé les données du navigateur, vous entrez comme simple participant. Avant une séance, confiez l'animation à une deuxième personne : c'est votre roue de secours.
+
+La page d'accueil garde aussi vos dernières salles, dans « Vos salles ».
+
+## 3. Inviter et entrer
+
+**Inviter** : bouton **Inviter**, en haut à droite. Vous avez cinq façons de faire :
+
+- copier le lien ;
+- l'envoyer par WhatsApp ;
+- l'envoyer par e-mail ;
+- faire scanner le QR code depuis un téléphone ;
+- dicter le **code à six caractères**, à taper sur la page d'accueil.
+
+Si la salle a un mot de passe, il n'est pas dans le lien. Donnez-le à part.
+
+**Entrer** : la personne donne son prénom, choisit son personnage, vérifie son micro (la barre doit bouger quand elle parle) et clique sur « Entrer dans la salle ». Elle peut entrer sans micro. Elle entend alors les autres et peut écrire.
+
+La prochaine fois, le navigateur se souvient de son prénom, de son personnage et de sa place dans la salle.
+
+## 4. Se déplacer
+
+<img src="../client/img/scenes/approche.jpg" alt="Deux personnages proches, entourés d'un cercle de parole" width="620">
+
+| Je veux… | Je fais… |
+| --- | --- |
+| Marcher | Clic au sol, ou touches `Z` `Q` `S` `D` / flèches |
+| Courir | `Maj` enfoncée. Sur un long trajet au clic, le personnage presse le pas tout seul. |
+| M'asseoir | Clic sur une chaise, un pouf ou un canapé, ou `E` à côté |
+| Me lever | Marcher, ou `E` |
+| Rejoindre quelqu'un | Clic sur la personne, puis « Aller lui parler » |
+| Suivre quelqu'un | Clic sur la personne, puis « Suivre ». Marcher vous détache. |
+| Aller à l'autre bout | Clic sur le petit plan, en bas à gauche |
+| Changer d'endroit d'un coup | Passer dans un portail relié |
+
+**La caméra**
+
+| Je veux… | Je fais… |
+| --- | --- |
+| Regarder ailleurs | Glisser avec la souris |
+| Tourner autour de la salle | Clic droit glissé, ou les boutons en bas à droite |
+| Zoomer | Molette, ou deux doigts |
+| Voir de dessus | `V` |
+| Revenir sur moi | `C` |
+
+Les personnages contournent les meubles et passent par les portes. Ils ne traversent ni les murs ni les tables.
+
+## 5. Se parler : qui entend qui
+
+C'est le cœur de la salle. Les règles s'appliquent **dans cet ordre**. La première qui convient l'emporte.
+
+1. **L'annonce.** Une personne qui anime a cliqué sur « Parler à tous » : toute la salle l'entend, même les salles fermées.
+2. **La salle fermée.** Dedans, on s'entend entre soi. Rien ne sort, rien n'entre.
+3. **L'estrade.** La personne qui est dessus est entendue par toute la salle, sauf par les salles fermées. Elle, elle n'entend le public que s'il est à portée.
+4. **L'espace partagé.** Autour d'une table de travail, dans une zone de discussion ou un espace collab, on s'entend d'un bout à l'autre, à plein volume. La voix ne porte pas au-delà.
+5. **La distance.** Partout ailleurs, la portée décide. À moins de la moitié de la portée environ, le volume est plein. Ensuite il baisse jusqu'au bord. Au-delà, plus rien.
+
+<table>
+<tr>
+<td><img src="../client/img/scenes/table.jpg" alt="Un groupe autour d'une table" width="250"></td>
+<td><img src="../client/img/scenes/vitree.jpg" alt="Une salle vitrée fermée" width="250"></td>
+<td><img src="../client/img/scenes/estrade.jpg" alt="Une personne sur l'estrade" width="250"></td>
+</tr>
+<tr><td align="center">Autour de la table</td><td align="center">Salle fermée</td><td align="center">Sur l'estrade</td></tr>
+</table>
+
+**Le cercle au sol** montre la conversation. Quand une troisième personne arrive, il s'agrandit pour l'inclure. Dans un même cercle, deux personnes un peu éloignées s'entendent encore, plus doucement.
+
+**Savoir qui m'écoute** : le bandeau en haut de l'écran le dit en permanence. « Vous parlez avec Léa », « Sur l'estrade : toute la salle vous entend », « Salle fermée : personne n'entend de l'extérieur »… Cliquez dessus pour voir la liste des personnes qui vous entendent, et de celles que vous entendez sans qu'elles vous entendent.
+
+**La portée** se règle dans l'onglet **La salle** :
+
+| Réglage | Portée | Pour quoi |
+| --- | --- | --- |
+| Chuchoter | 1 m | Beaucoup de monde dans peu de place |
+| Côte à côte | 2 m | Des duos |
+| Conversation | 3 m | Le réglage de départ |
+| Cercle | 6 m | Un grand cercle, une plénière debout |
+| Toute la pièce | 12 m | Tout le monde ensemble |
+
+Un curseur permet toute valeur entre 0,5 et 15 mètres.
+
+> **Un cercle de chaises ne crée pas de groupe à lui seul.** Dans les plans « Cercle », « Fishbowl » et « Forum ouvert », le grand cercle marche à la distance. Si les personnes d'en face s'entendent mal, montez la portée à 6 m.
+
+## 6. Micro, caméra, réglages
+
+**Couper son micro** : bouton Micro, ou `M`. Les autres voient un micro barré. Si vous parlez micro coupé, la salle vous prévient.
+
+**Parler juste un instant** : gardez `Espace` enfoncée. Le micro s'ouvre, puis se referme quand vous relâchez.
+
+**Caméra** : bouton Caméra, ou `X`. Les personnes avec qui vous parlez voient votre visage en vignette. Celles qui passent un peu plus loin le voient au-dessus de votre personnage. `G` affiche tous les visages en grille.
+
+**Les réglages** (menu Plus, puis Réglages) :
+
+- **Micro et caméra** : choix de l'appareil, niveau du micro, effet miroir, votre propre image.
+- **Son** : sortie audio, volume des voix, volume des petits sons, souffle d'ambiance.
+- **Image** : Automatique, Belle ou Légère. Si l'ordinateur chauffe ou saccade, prenez Légère.
+- **Votre prénom et votre personnage**, sans sortir de la salle.
+
+Vous pouvez aussi baisser la voix **d'une seule personne** : cliquez sur elle, puis « Volume de sa voix ». Personne d'autre ne le sait.
+
+## 7. Montrer son écran
+
+<img src="../client/img/scenes/ecran.jpg" alt="Un écran partagé allumé dans la salle" width="620">
+
+Bouton **Écran**. Le navigateur demande quoi montrer : un onglet, une fenêtre ou tout l'écran.
+
+- **À ceux qui m'entourent** : tout le monde peut le faire. Les personnes de votre espace, ou proches de vous, le voient.
+- **À toute la salle** : réservé aux personnes qui animent et à celle qui est sur l'estrade. Les salles fermées le voient aussi.
+
+L'image s'allume sur l'écran le plus proche, à moins de six mètres environ. S'il n'y en a pas, un écran apparaît devant vous. Vous pouvez aussi cliquer sur un écran éteint pour partager dessus.
+
+Pour regarder : une vignette s'ouvre toute seule. Un clic la met en grand, un bouton la passe en plein écran. Si plusieurs personnes partagent, des onglets permettent de passer de l'une à l'autre.
+
+Pour partager le son d'une vidéo, partagez **un onglet** et cochez la case du son. Le partage d'écran marche depuis un ordinateur, pas depuis un téléphone.
+
+## 8. Tableaux et post-it
+
+<img src="../client/img/scenes/tableau.jpg" alt="Un mur de post-it dans la salle" width="620">
+
+Tableau blanc, mur de post-it et paperboard sont le même outil. Seul l'objet change dans la salle. Cliquez dessus, ou approchez-vous et appuyez sur `E`. Le contenu se voit aussi de loin, sur l'objet.
+
+**Écrire à plusieurs** : tout le monde peut écrire en même temps. Vous voyez les curseurs des autres et leurs traits en direct.
+
+| Outil | Touche | |
+| --- | --- | --- |
+| Sélection | `V` | Déplacer, modifier, supprimer |
+| Post-it | `N` | Un clic pose un post-it. `Entrée` valide, `Maj`+`Entrée` va à la ligne. |
+| Crayon | `P` | Trois épaisseurs |
+| Texte | `T` | |
+| Rectangle, ellipse | `R`, `O` | |
+| Flèche, ligne | `F`, `L` | |
+| Entourer un groupe | `G` | Un cercle avec un nom, pour rapprocher des idées |
+| Gomme | `E` | Efface les traits |
+
+Molette pour zoomer, `Espace` enfoncée pour se déplacer dans le tableau, `Ctrl`+`Z` pour annuler vos propres actions.
+
+**Voter sur les idées.** Sélectionnez un post-it, puis « +1 ». Chacun a **trois votes par tableau**. On peut en mettre plusieurs sur le même post-it, et les reprendre.
+
+**L'isoloir** cache les post-it des autres, pour vous seul. Pratique pour écrire avant d'être influencé.
+
+**Les modèles** : Rétro (on garde, on arrête, on essaie), SWOT, Brainstorm (une question au centre), Actions (à faire, en cours, fait), Impact / effort.
+
+**Garder une trace** : le bouton image télécharge le tableau. Un clic sur le titre renomme le tableau.
+
+**Effacer** : chacun peut retirer un élément, y compris celui d'un autre. « Tout effacer » est réservé à la personne qui anime, et **on ne peut pas revenir en arrière**.
+
+## 9. Table de travail et notes
+
+La **table de travail** est un poste complet : un groupe s'y entend, elle a son tableau et sa page de notes.
+
+Cliquez sur la table pour ouvrir les **notes**. C'est un texte partagé, enregistré pendant que vous écrivez. Prévoyez **une personne qui écrit à la fois** : si deux personnes tapent au même instant, la dernière frappe l'emporte.
+
+Donnez un nom à chaque table (« Groupe A », « Budget »…). On le retrouve dans le récapitulatif.
+
+## 10. Messages, réactions, statuts
+
+**Messages** (`Entrée`) : à toute la salle, ou seulement **autour de moi**, c'est-à-dire aux personnes qui vous entendent. Les messages de groupe ne sont pas gardés.
+
+**Réactions** (`1` à `7`) : 👋 👏 👍 ❤️ 😂 🎉 et la danse 🕺. Votre personnage fait le geste.
+
+**Lever la main** (`H`) : la main reste levée au-dessus de vous. Les mains levées remontent en haut de la liste **Personnes**.
+
+**Statuts** (menu Réagir) : Disponible, 🔥 Concentré, ☕ En pause, 🎧 J'écoute, 📞 Au téléphone, 😴 Absent. Au bout de quatre minutes sans rien toucher ni parler, vous passez en Absent. Le premier geste vous remet Disponible.
+
+**La liste Personnes** (`P`) dit où est chacun et permet de le rejoindre.
+
+## 11. Animer
+
+Le bouton **Animer** apparaît pour les personnes qui animent.
+
+### La parole
+
+| Outil | Ce qui se passe |
+| --- | --- |
+| **Parler à tous** | Toute la salle vous entend, où que vous soyez, salles fermées comprises. Recliquez pour arrêter. |
+| **Rassembler** | Tout le monde arrive autour de vous. |
+| **Répartir** | De 2 à 10 groupes au hasard, avec ou sans vous. Chacun est emmené dans un espace de la salle. S'il n'y a pas assez d'espaces, des cercles se forment assez loin les uns des autres. |
+| **Tirer au sort** | Un projecteur se pose sur quelqu'un. Les absents ne sont pas tirés. |
+
+### Le temps
+
+Minuteur de 1, 3, 5, 10, 15 ou 30 minutes, avec une phrase pour dire à quoi il sert. Tout le monde le voit. Vous pouvez le mettre en pause, ajouter une minute ou l'arrêter. Un clic l'affiche en grand, chez vous seulement. À la fin, un gong.
+
+Pour une autre durée, écrivez `/timer 7` dans les messages.
+
+### Prendre le pouls
+
+- **Voter** : une question, de 2 à 8 réponses, de 30 secondes à 5 minutes. Un bouton prépare « Oui / Non ».
+- **ROTI** : « Ce temps valait-il le coup ? », de 1 à 5.
+- **Météo** : du grand soleil à l'orage.
+
+Les votes sont anonymes, avec un seul choix. On voit les résultats après avoir voté.
+
+> **Les résultats d'un vote ne sont pas gardés dans la salle.** Ils restent à l'écran de ceux qui étaient là. Téléchargez le récapitulatif avant de fermer la page.
+
+### L'énergie
+
+Applaudir, Confettis, Gong. Et **Gendarmes et voleurs** : deux minutes de course dans la salle, à partir de trois joueurs. Un tiers de gendarmes, tirés au sort. Les voleurs ont trois secondes d'avance. On attrape en touchant. Un voleur libre délivre les autres en touchant la prison, dans le coin de la salle.
+
+### Garder une trace
+
+**Télécharger le récapitulatif** donne un fichier texte : les présents, les votes auxquels vous avez assisté, les tableaux avec leurs post-it triés par nombre de votes, les notes de table et les messages. Les dessins n'y sont pas. Pour eux, téléchargez chaque tableau en image.
+
+### S'occuper d'une personne
+
+Cliquez sur elle, dans la salle ou dans la liste :
+
+- **Faire venir près de moi** ;
+- **Couper son micro** : elle ne peut pas le rouvrir tant que vous ne cliquez pas sur « Rendre la parole », même si elle revient plus tard ;
+- **Confier l'animation**, ou la retirer ;
+- **Retirer de la salle** : elle ne peut pas revenir pendant dix minutes.
+
+Dans la liste Personnes, « Couper tous les micros » fait le silence d'un coup. Là, chacun peut rouvrir le sien. « Baisser les mains » remet tout à zéro.
+
+### Les commandes au clavier
+
+À taper dans les messages : `/timer 5`, `/roti`, `/meteo`, `/confetti`, `/theme nuit`, `/rassembler`, `/jeu`. Tapez `/` pour voir la liste.
+
+### Un déroulé type
+
+1. **Avant** : choisissez le plan, nommez les tables, posez une question en haut de chaque tableau. Confiez l'animation à une deuxième personne.
+2. **Accueil** : laissez les gens marcher et se croiser. C'est leur prise en main.
+3. **Lancer** : « Rassembler », puis montez sur l'estrade ou cliquez sur « Parler à tous ».
+4. **En groupes** : « Répartir », minuteur, puis passez de table en table. Vous entendez chaque groupe en vous approchant.
+5. **Mise en commun** : « Rassembler » autour d'un tableau. Trois votes chacun sur les post-it.
+6. **Clore** : ROTI, puis récapitulatif et images des tableaux.
+
+## 12. Aménager
+
+Bouton **Aménager**, ou `B`. Réservé aux personnes qui animent. Tout le monde voit les changements en direct, et la salle reste utilisable pendant ce temps.
+
+- **Ajouter** : glissez un objet du catalogue vers la salle, ou cliquez dessus puis dans la salle.
+- **Déplacer** : glissez l'objet. Une zone ou une estrade emmène ce qui est posé dessus. Avec `Alt`, elle part seule.
+- **Placer finement** : `Alt` divise le pas par deux, à 25 centimètres.
+- **Tourner** : `R`. Par quart de tour, ou par huitième pour les chaises et les poufs.
+- **Redimensionner un espace** : tirez ses coins, de 2 à 20 mètres. Une salle fermée fait au moins 3 mètres.
+- **Nommer** : double-clic sur l'objet choisi.
+- **Dupliquer** `Ctrl`+`D`, **supprimer** `Suppr`, **annuler** `Ctrl`+`Z`, **rétablir** `Ctrl`+`Y`.
+
+Un objet qui ne peut pas aller là devient rouge. Deux espaces ne se chevauchent jamais.
+
+### Le catalogue
+
+| Famille | Objets |
+| --- | --- |
+| **Espaces** | Zone de discussion, Espace collab, Salle fermée, Estrade, Petite estrade, Portail |
+| **Travailler** | Table de travail, Tableau blanc, Mur de post-it, Paperboard, Écran, Pupitre |
+| **Tables** | Bureau, Table ronde, Grande table, Mange-debout, Table basse |
+| **S'asseoir** | Chaise, Pouf, Canapé |
+| **Ambiance** | Plante, Palmier, Tapis, Grand tapis, Lampadaire |
+
+**Quel espace pour quoi ?**
+
+- **Zone de discussion** : un groupe qui s'entend bien, sans mur.
+- **Espace collab** : pareil, pensé pour partager un écran ensemble.
+- **Salle fermée** : la confidentialité. On peut changer la porte de côté.
+- **Table de travail** : un groupe, un tableau et des notes réunis.
+- **Table ronde, grande table, bureau** : du mobilier. **Ils ne créent pas de groupe.** Pour que toute la table s'entende, posez une zone de discussion autour.
+- **Portail** : posez-en deux à la suite, ils se relient tout seuls. On entre dans l'un, on sort de l'autre.
+
+### Les neuf plans
+
+| Plan | Pour quoi | |
+| --- | --- | --- |
+| **Open space** | Se retrouver et bosser. Une estrade, des tables, un salon, une salle fermée. | <img src="../client/img/plans/open-space.jpg" alt="" width="150"> |
+| **Bureau** | Des postes de travail, un coin réunion et de quoi afficher. | <img src="../client/img/plans/bureau.jpg" alt="" width="150"> |
+| **Salle de conférence** | Une estrade, un public. | <img src="../client/img/plans/salle-de-conference.jpg" alt="" width="150"> |
+| **Coworking** | Quatre ambiances dans une salle : brainstorm, focus, détente, réunion. | <img src="../client/img/plans/coworking.jpg" alt="" width="150"> |
+| **World café** | De petites tables, chacune son paperboard. Les idées passent de l'une à l'autre. | <img src="../client/img/plans/world-cafe.jpg" alt="" width="150"> |
+| **Forum ouvert** | Le grand cercle, la place du marché, un coin par sujet. | <img src="../client/img/plans/forum-ouvert.jpg" alt="" width="150"> |
+| **Fishbowl** | Cinq chaises débattent, les autres écoutent. Une chaise reste libre. | <img src="../client/img/plans/fishbowl.jpg" alt="" width="150"> |
+| **1-2-4-Tous** | Seul, à deux, à quatre, puis tous. Un coin pour chaque temps. | <img src="../client/img/plans/1-2-4-all.jpg" alt="" width="150"> |
+| **Cercle** | Codéveloppement, rétro, CODIR. Un cercle resserré, un paperboard. | <img src="../client/img/plans/cercle.jpg" alt="" width="150"> |
+
+**Changer de plan en cours de route** remplace les meubles du plan de départ. Ceux que vous avez ajoutés restent à leur place. Le contenu des tableaux suit, sur les tableaux du même type du nouveau plan. S'il y en a moins qu'avant, les derniers ne sont plus affichés.
+
+## 13. Régler la salle
+
+Onglet **La salle**, pour les personnes qui animent :
+
+- **Nom** de la salle.
+- **Portée de la voix**, voir le chapitre 5.
+- **Verrouiller l'entrée** : plus personne de nouveau n'entre. Les personnes qui animent, et celles qui sont sorties depuis moins de cinq minutes, peuvent revenir.
+- **Mot de passe** : en mettre un, le changer, le retirer. Les personnes déjà là restent.
+- **Lumière** : Jour, Nuit, Corporate, Nature, Festif.
+- **Taille** : 12, 16, 20, 28 ou 40 mètres.
+- **Plan de départ**.
+- **Exporter la configuration** : un fichier avec le plan et les réglages. C'est une copie de sûreté : on ne peut pas encore le réimporter depuis l'interface.
+- **Fermer la salle** : tout le monde sort. Le contenu est gardé. Seule la personne qui l'a créée peut la fermer et la rouvrir.
+
+## 14. Qui a le droit de faire quoi
+
+Il y a trois rôles. La **personne qui a créé** la salle, celles à qui elle **confie l'animation**, et les **participants**.
+
+| Action | Participant | Animation | Création |
+| --- | :---: | :---: | :---: |
+| Marcher, parler, écrire, réagir, voter | ✓ | ✓ | ✓ |
+| Écrire sur les tableaux et les notes, retirer un élément | ✓ | ✓ | ✓ |
+| Partager son écran autour de soi | ✓ | ✓ | ✓ |
+| Partager son écran à toute la salle | sur l'estrade | ✓ | ✓ |
+| Parler à tous, rassembler, répartir, tirer au sort | | ✓ | ✓ |
+| Minuteur, votes, effets, jeu | | ✓ | ✓ |
+| Couper un micro, faire venir, retirer quelqu'un | | ✓ | ✓ |
+| Aménager, changer la taille, le plan, la lumière | | ✓ | ✓ |
+| Tout effacer sur un tableau | | ✓ | ✓ |
+| Verrouiller, mettre un mot de passe | | ✓ | ✓ |
+| Confier l'animation | | ✓ | ✓ |
+| Retirer l'animation à quelqu'un | | | ✓ |
+| Fermer et rouvrir la salle | | | ✓ |
+
+La personne qui a créé la salle ne peut être ni coupée ni retirée par les autres.
+
+## 15. Ce qui reste, ce qui disparaît
+
+| Reste, même des semaines après | Disparaît |
+| --- | --- |
+| Le plan, les meubles, les noms des espaces | La voix, la caméra, l'écran partagé : rien n'est enregistré |
+| Les tableaux, les post-it et leurs points | **Les résultats des votes** |
+| Les notes de table | Les minuteurs |
+| Les 200 derniers messages à toute la salle | Les messages « autour de moi » |
+| La portée, la lumière, le verrou, le mot de passe | Les mains levées |
+| Qui anime, la place et le statut de chacun | |
+
+Une salle vide n'est jamais effacée automatiquement.
+
+## 16. Raccourcis clavier
+
+La touche `?` affiche la liste dans la salle, adaptée à votre clavier.
+
+| Touche | Action |
+| --- | --- |
+| `Z` `Q` `S` `D`, flèches | Marcher |
+| `Maj` | Courir |
+| `E` | S'asseoir, se lever, ouvrir ce qui est à portée |
+| `M` · `X` | Micro · caméra |
+| `Espace` maintenue | Parler quand le micro est coupé |
+| `H` | Lever la main |
+| `1` à `7` | Réagir |
+| `Entrée` | Écrire un message |
+| `P` | Personnes |
+| `V` · `C` | Vue de dessus · revenir sur moi |
+| `G` | Tous les visages |
+| `B` | Aménager (animation) |
+| `F` | Plein écran |
+
+## 17. Quand ça coince
+
+**On ne m'entend pas.**
+Regardez le bandeau en haut : êtes-vous à portée ? Le micro est-il barré ? Dans les réglages, la barre bouge-t-elle quand vous parlez ? Si la personne qui anime a coupé votre micro, elle seule peut vous rendre la parole.
+
+**Je n'entends personne.**
+Cliquez une fois dans la page : certains navigateurs retiennent le son avant le premier clic. Vérifiez la sortie audio et le volume des voix. Regardez aussi si vous n'êtes pas dans une salle fermée.
+
+**« La voix ne passe pas avec… »**
+C'est souvent le réseau d'une des deux personnes, surtout derrière un pare-feu d'entreprise. Essayez en partage de connexion depuis son téléphone. Si le cas revient, il faut un relais TURN sur le serveur (voir [TECHNIQUE.md](TECHNIQUE.md#relais-turn)).
+
+**Il y a de l'écho.**
+Deux personnes dans la même pièce, chacune sur son ordinateur. Un casque règle le problème. Sinon, une seule garde le son.
+
+**Ça saccade, l'ordinateur souffle.**
+Réglages, puis Image, puis Légère. Fermez les onglets inutiles. Coupez la caméra si vous êtes nombreux au même endroit.
+
+**Le navigateur refuse le micro.**
+Cliquez sur le cadenas à gauche de l'adresse, autorisez le micro, rechargez. Sur Mac, vérifiez aussi Réglages Système, Confidentialité, Microphone.
+
+**« La salle est ouverte ailleurs ».**
+Vous êtes entré depuis un autre onglet. Une même personne n'est dans la salle qu'une fois. « Reprendre ici » vous ramène dans cet onglet.
+
+**J'ai perdu l'animation.**
+Vous êtes sur un autre navigateur que celui de la création. Revenez sur le premier, ou demandez à une personne qui anime de vous la confier.
+
+**La connexion a coupé.**
+Votre personnage reste en place 45 secondes, puis il sort. Quand le réseau revient, vous retrouvez votre place, sans rien faire.
+
+## 18. Limites
+
+- **50 personnes** par salle.
+- La voix et la vidéo passent directement d'un ordinateur à l'autre. À partir d'une **dizaine de personnes qui s'écoutent au même endroit** avec la caméra, les petites connexions peinent.
+- 600 meubles, 80 tableaux, 300 post-it par tableau, 10 000 caractères par page de notes.
+- Un navigateur récent avec WebGL 2 : Chrome, Edge, Firefox ou Safari.
+- Sur téléphone, on marche, on parle et on écrit. Pour partager un écran ou aménager, prenez un ordinateur.

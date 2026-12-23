@@ -1,6 +1,6 @@
 # Guide pour Claude : Insuffle Espace
 
-Salle de travail virtuelle en 3D isométrique. Serveur Node.js (Express + Socket.io), client en modules JavaScript natifs avec Three.js (copie locale dans `client/vendor/three`). Pas d'étape de build. L'architecture est décrite dans `README.md`.
+Salle de travail virtuelle en 3D isométrique. Serveur Node.js (Express + Socket.io), client en modules JavaScript natifs avec Three.js (copie locale dans `client/vendor/three`). Pas d'étape de build. L'usage est décrit dans `docs/GUIDE.md`, le fonctionnement dans `docs/TECHNIQUE.md`. Tenez-les à jour quand un comportement change.
 
 ## Lancer en local
 

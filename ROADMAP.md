@@ -8,7 +8,7 @@
 - Monde en 3D (Three.js) : caméra libre, ombres, matières, cinq ambiances, neuf plans.
 - Voix de proximité refaite : cercles de parole, tables, salles vitrées, estrade, portée réglable.
 - Écran partagé affiché dans la salle, tableaux et post-it à plusieurs, notes de table.
-- Animation : groupes, minuteur, votes, tirage, tour de parole, jeu.
+- Animation : groupes, minuteur, votes, tirage, annonce à toute la salle, jeu.
 - Aménagement à la souris, annulation, portails, espaces dessinés.
 - Page d'accueil avec une salle jouable.
 

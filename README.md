@@ -11,11 +11,18 @@ Réunions, ateliers et séminaires à distance. Sans compte, sans installation.
 
 <img src="client/img/apercu.jpg" alt="La salle en 3D d'Insuffle Espace" width="820">
 
+[Guide d'usage](docs/GUIDE.md) · [Fonctionnement technique](docs/TECHNIQUE.md)
+
 [Démarrer](#démarrer) · [Ce qu'on y fait](#ce-quon-y-fait) · [Architecture](#architecture) · [Mettre en ligne](#mettre-en-ligne) · [Contribuer](CONTRIBUTING.md)
 
 </div>
 
 ---
+
+## Documentation
+
+- **[Guide d'usage](docs/GUIDE.md)** : participer, animer, aménager. Qui entend qui, qui a le droit de quoi, ce qui est gardé, quoi faire quand ça coince.
+- **[Fonctionnement technique](docs/TECHNIQUE.md)** : architecture, voix, sauvegarde, API, événements, sécurité, mise en ligne.
 
 ## Démarrer
 
@@ -41,7 +48,7 @@ Envoyez le lien de la salle : les invités donnent un prénom et arrivent.
 
 **Montrer.** L'écran partagé s'allume sur l'écran de l'estrade ou au-dessus de la table. Un clic le met en grand.
 
-**Animer.** Minuteur, vote, tirage au sort, sous-groupes, rassemblement, tour de parole, et une partie de gendarmes et voleurs en deux minutes.
+**Animer.** Minuteur, vote, tirage au sort, sous-groupes, rassemblement, météo du groupe, et une partie de gendarmes et voleurs en deux minutes.
 
 **Aménager.** Neuf plans (open space, bureau, conférence, coworking, world café, forum ouvert, cercle, fishbowl, 1-2-4-Tous), cinq ambiances, du mobilier à glisser et des espaces à dessiner.
 
@@ -76,7 +83,7 @@ server/
   ice.js           serveurs STUN et TURN
 shared/            règles communes au serveur et au navigateur
   space.js         qui entend qui, collisions, chemins, plans de salle
-  constants.js     mobilier, limites
+  constants.js     limites et valeurs par défaut
 client/
   index.html, room.html
   app/             l'application
@@ -99,7 +106,7 @@ Un hébergeur Node.js avec WebSockets, en HTTPS (sans HTTPS, pas de micro). Le d
 | `PORT` | `3000` | Port d'écoute |
 | `PUBLIC_URL` | déduit de la requête | Adresse publique, pour les aperçus de partage |
 | `CLIENT_ORIGIN` | toutes | Origines autorisées, séparées par des virgules |
-| `DATA_DIR` | `./data` | Où sont gardées les salles |
+| `DATA_DIR` | `data/rooms` | Où sont gardées les salles |
 | `INSUFFLE_CREATE_CODE` | `insuffle` | Code demandé pour ouvrir une salle. **À changer en ligne** |
 | `INSUFFLE_ADMIN_KEY` | `insuffle-read` | Clé de la page de suivi. **À changer en ligne** |
 | `STUN_URLS` | serveurs publics de Google | Serveurs STUN, séparés par des virgules |
