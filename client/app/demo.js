@@ -1,4 +1,4 @@
-// La salle vivante de la page d'accueil. Pas de réseau : des figurants discutent,
+// Le lieu vivant de la page d'accueil : la grande pièce en réduction, sa terrasse, une salle. Pas de réseau : des figurants discutent,
 // et la personne qui visite se promène parmi eux d'un clic.
 
 import { World, supported } from './world/world.js';
@@ -6,11 +6,12 @@ import { LOOKS } from './world/palette.js';
 import { el, clamp } from './util.js';
 
 const { Space } = window.INSUFFLE;
-const RADIUS = 2.4, NAMES = ['Léa', 'Karim', 'Inès', 'Tom', 'Maya', 'Hugo', 'Jeanne', 'Noé', 'Sarah'];
+const RADIUS = 2.4, NAMES = ['Léa', 'Karim', 'Inès', 'Tom', 'Maya', 'Hugo', 'Jeanne', 'Noé', 'Sarah', 'Paul', 'Zoé'];
 const look = (skin, hair, shirt, pants, shoes, hairStyle, accessory) => ({ colors: { skin: LOOKS.skin[skin], hair: LOOKS.hair[hair], shirt, pants: LOOKS.pants[pants], shoes: LOOKS.shoes[shoes] }, hairStyle, accessory: accessory || 'none' });
 export const CAST = [
   look(1, 1, '#2f9e8f', 0, 1, 'long'), look(3, 0, '#e4603f', 3, 0, 'court', 'glasses'), look(4, 0, '#6b6cff', 1, 1, 'boucle'), look(0, 4, '#3b82f6', 2, 2, 'court'),
   look(2, 1, '#d86a9b', 0, 1, 'chignon'), look(1, 3, '#2a3350', 4, 3, 'court', 'headphones'), look(5, 0, '#f4f1ea', 0, 3, 'carre'), look(0, 2, '#2f9e8f', 3, 1, 'boucle', 'beanie'), look(3, 1, '#e4603f', 1, 1, 'long'),
+  look(1, 4, '#3b82f6', 0, 0, 'court', 'glasses'), look(2, 2, '#6b6cff', 3, 1, 'chignon'),
 ];
 const ME = look(1, 1, '#ffde59', 0, 1, 'court');
 
@@ -18,25 +19,26 @@ export function demo(host, onhear) {
   if (!supported()) return null;
   const canvas = el('canvas', { 'aria-hidden': 'true' }), tags = el('div.d-tags', { 'aria-hidden': 'true' }); host.append(canvas, tags);
   let w; try { w = new World(canvas, { maxRatio: 1.75 }); w.setQuality('auto'); } catch (e) { canvas.remove(); tags.remove(); return null; }
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, gs = 14, people = [];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, gs = 14, ENV = 'commun', people = [];
+  const { annexes: wings, furniture } = Space.place(ENV, gs), annexes = wings.filter((a) => a.side < 2), items = furniture.filter((f) => !Space.homeOf(f, gs, wings) || Space.homeOf(f, gs, annexes));
   let me = null, touched = false, awake = 0, wander = 3, heard = '';
 
-  const theme = (id) => { w.setRoom({ environment: 'open-space', gridSize: gs, theme: { preset: id } }); host.style.setProperty('--sky', w.background()); host.dataset.sky = id; };
-  theme(host.dataset.sky || 'jour'); w.setFurniture(Space.layout('open-space', gs));
-  const s = w.space;
+  const theme = (id) => { w.setRoom({ environment: ENV, gridSize: gs, annexes, theme: { preset: id } }); host.style.setProperty('--sky', w.background()); host.dataset.sky = id; };
+  theme(host.dataset.sky || 'jour'); w.setFurniture(items); w.cam.az = w.cam.taz = -Math.PI / 4; // la terrasse à droite, le texte à gauche
+  const s = w.space, B = s.bounds, out = s.annexes[0], mid = { x: B.cx - 1.2, y: B.cy + 1.4 };
 
   const add = (name, l, x, y, o) => { const p = Object.assign({ id: 'd' + people.length, name, x, y, dx: 0, dy: 1, speed: 0, path: null, talk: 0 }, o); p.a = w.addAvatar(p.id, l); p.tag = el('span' + (o && o.me ? '.me' : ''), {}, name); tags.append(p.tag); people.push(p); return p; };
-  // Une table qui bosse, deux personnes debout, une sur l'estrade, une qui circule.
-  const seats = s.seats.slice().sort((a, b) => a.y - b.y || a.x - b.x), used = [];
-  for (const seat of seats) { if (used.length > 4) break; const near = used.filter((u) => Math.hypot(u.x - seat.x, u.y - seat.y) < 2.6).length; if (near > 2) continue; used.push(seat); const i = people.length; add(NAMES[i], CAST[i], seat.x, seat.y, { sit: true, dx: seat.dx, dy: seat.dy }); }
-  const c = gs / 2, duo = s.nearestFree(c + 1.3, c + 0.4), duo2 = s.nearestFree(duo.x + 1.1, duo.y + 0.35);
-  add(NAMES[5], CAST[5], duo.x, duo.y); add(NAMES[6], CAST[6], duo2.x, duo2.y);
-  if (s.stages[0]) { const t = s.stages[0], at = s.nearestFree(t.x0 + (t.x1 - t.x0) * 0.62, t.y1 - 0.8); add(NAMES[7], CAST[7], at.x, at.y, { solo: true }); }
-  const walker = s.nearestFree(c - 2.6, c + 2.4); add(NAMES[8], CAST[8], walker.x, walker.y, { roam: 2 });
-  const start = s.nearestFree(c - 0.4, c + 2); me = add('Vous', ME, start.x, start.y, { me: true, dx: 0.5, dy: 1 });
+  // Une table qui bosse, une réunion porte fermée, du monde en terrasse, quelqu'un sur l'estrade, quelqu'un qui circule.
+  const next1 = () => { const i = people.length; return [NAMES[i], CAST[i]]; }, sit = (test, n) => s.seats.filter(test).slice(0, n).forEach((q) => add(...next1(), q.x, q.y, { sit: true, dx: q.dx, dy: q.dy })), kind = (q) => (s.zoneAt(q.x, q.y) || {}).kind;
+  sit((q) => kind(q) === 'talk' && q.item.type === 'chair', 2); sit((q) => kind(q) === 'closed' && q.item.type === 'chair', 3); sit((q) => q.item.type === 'gardenChair', 2);
+  const c = gs / 2, bar = items.find((f) => f.type === 'coffeeBar'), b = bar ? Space.footprint(bar) : { cx: c, y1: c }, duo = s.nearestFree(b.cx + 0.4, b.y1 + 0.7), duo2 = s.nearestFree(duo.x + 1.05, duo.y + 0.5);
+  add(...next1(), duo.x, duo.y); add(...next1(), duo2.x, duo2.y);
+  if (s.stages[0]) { const t = s.stages[0], at = s.nearestFree(t.x0 + (t.x1 - t.x0) * 0.62, t.y1 - 0.8); add(...next1(), at.x, at.y, { solo: true }); }
+  const walker = s.nearestFree(c + 1.6, c + 0.6); add(...next1(), walker.x, walker.y, { roam: 2 });
+  const start = s.nearestFree(out.door.x + 0.3, out.door.y - 2); me = add('Vous', ME, start.x, start.y, { me: true, dx: 0.5, dy: 1 });
   const byId = new Map(people.map((p) => [p.id, p]));
 
-  const walk = (p, x, y) => { const path = s.findPath(p.x, p.y, clamp(x, 0.4, gs - 0.4), clamp(y, 0.4, gs - 0.4)); if (path && path.length) p.path = path; };
+  const walk = (p, x, y) => { const path = s.findPath(p.x, p.y, clamp(x, B.x0 + 0.4, B.x1 - 0.4), clamp(y, B.y0 + 0.4, B.y1 - 0.4)); if (path && path.length) p.path = path; };
   const beside = (p, q) => { for (let k = 0; k < 10; k++) { const a = Math.atan2(p.y - q.y, p.x - q.x) + (k % 2 ? 1 : -1) * k * 0.35, x = q.x + Math.cos(a) * 1.15, y = q.y + Math.sin(a) * 1.15; if (s.isFree(x, y)) return walk(p, x, y); } walk(p, q.x, q.y); };
 
   /* ---- Souris et doigt ---- */
@@ -47,7 +49,7 @@ export function demo(host, onhear) {
     touched = true; host.classList.add('touched'); awake = performance.now() + 7000;
     const id = w.pickAvatar(e.clientX, e.clientY, me.id);
     if (id) return beside(me, byId.get(id));
-    const q = w.ground(e.clientX, e.clientY); if (q.x < -1 || q.y < -1 || q.x > gs + 1 || q.y > gs + 1) return;
+    const q = w.ground(e.clientX, e.clientY); if (q.x < B.x0 - 1 || q.y < B.y0 - 1 || q.x > B.x1 + 1 || q.y > B.y1 + 1) return;
     walk(me, q.x, q.y); if (me.path) { const g = me.path[me.path.length - 1]; w.fx.mark(g.x, s.elevationAt(g.x, g.y), g.y); }
   });
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const id = w.pickAvatar(e.clientX, e.clientY, me.id); canvas.style.cursor = 'pointer'; for (const p of people) p.tag.classList.toggle('hover', p.id === id); });
@@ -93,10 +95,10 @@ export function demo(host, onhear) {
 
   const frame = () => {
     const wide = innerWidth > 960, port = host.getBoundingClientRect();
-    w.inset.tl = wide ? Math.min(640, port.width * 0.41) : 0; w.inset.tb = wide ? 30 : 0; w.cam.tview = wide ? Math.max(13.2, (gs * 1.58) * port.height / Math.max(300, port.width - w.inset.tl)) : Math.max(11, gs * 1.5 * port.height / port.width);
-    w.look(gs / 2 + (me.x - gs / 2) * 0.12, gs / 2 + (me.y - gs / 2) * 0.12, 0.7);
+    w.inset.tl = wide ? Math.min(640, port.width * 0.41) : 0; w.inset.tb = wide ? 30 : 0; w.cam.tview = wide ? Math.max(15, 25.5 * port.height / Math.max(300, port.width - w.inset.tl)) : Math.max(12, 19 * port.height / port.width);
+    w.look(mid.x + (me.x - mid.x) * 0.3, mid.y + (me.y - mid.y) * 0.3, 0.7);
   };
-  frame(); Object.assign(w.cam, { x: gs / 2, z: gs / 2, view: w.cam.tview * 1.25 }); Object.assign(w.inset, { l: w.inset.tl, b: w.inset.tb });
+  frame(); Object.assign(w.cam, { x: mid.x, z: mid.y, view: w.cam.tview * 1.25 }); Object.assign(w.inset, { l: w.inset.tl, b: w.inset.tb });
 
   // Si la machine peine vraiment, la salle s'arrête sur image et ne repart que quand on y touche.
   let last = 0, seen = true, t = 0, raf = 0, n = 0, beat = 0, frozen = false;

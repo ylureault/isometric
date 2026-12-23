@@ -7,7 +7,7 @@ Salle de travail virtuelle en 3D isométrique. Serveur Node.js (Express + Socket
 ```bash
 npm install
 npm start          # http://localhost:3000, code de création : insuffle
-npm test           # 96 tests Jest, doivent rester verts
+npm test           # 122 tests Jest, doivent rester verts
 npm run test:e2e   # parcours réels dans Chromium (Playwright), voir tests/e2e/README.md
 node scripts/apercus.js   # refait les images du site (serveur lancé)
 ```
@@ -15,6 +15,7 @@ node scripts/apercus.js   # refait les images du site (serveur lancé)
 ## À savoir avant de modifier
 
 - Les règles d'audition, de collision et de chemin sont dans `shared/space.js`, communes au serveur et au navigateur. Ne pas les dupliquer.
+- Toutes les salles ont le même lieu : `Space.place('commun', 26)`, soit une grande pièce, une terrasse et trois salles de réunion (les « annexes »). L'interface ne propose ni plan, ni taille, ni création d'espace.
 - 1 case = 1 mètre. Dans la 3D, `x` = `x` de la grille et `z` = `y` de la grille.
 - Le serveur décide des droits (`server/realtime.js`). Le client ne fait que les refléter.
 - Les pages HTML sont des gabarits : `{{BASE}}` donne une adresse versionnée, ce qui évite tout problème de cache.

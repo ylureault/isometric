@@ -12,6 +12,7 @@ SHOTS=/tmp/captures npm run test:e2e -- tableaux   # avec captures d'écran
 | Scénario | Ce qu'il vérifie |
 | --- | --- |
 | `accueil` | la salle jouable, créer, rejoindre par code, retrouver ses salles, page sans 3D |
+| `lieu` | grande pièce, terrasse, salles de réunion : portes, voix, mini-carte, meubles |
 | `voix` | qui entend qui : distance, table, salle vitrée, estrade, micros coupés |
 | `monde` | marcher, s'asseoir, monter sur l'estrade, caméra, vue de dessus |
 | `tableaux` | écrire à plusieurs, voter, annuler, ne rien perdre |

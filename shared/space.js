@@ -15,6 +15,7 @@
 })(typeof self !== 'undefined' ? self : this, function (Environments) {
   'use strict';
 
+  const Math = globalThis.Math; // gardé sous la main : les chemins l'appellent des millions de fois
   const DEFS = Environments.furnitureTypes;
   const BODY = 0.25;        // rayon d'un corps
   const WALL = 0.12;        // épaisseur des murs de salle fermée

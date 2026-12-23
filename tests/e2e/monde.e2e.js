@@ -71,7 +71,7 @@ run('Vivre dans la salle', async (b) => {
   await a.evaluate(() => INSUFFLE.app.goTo(9, 9));
 
   // Plan : clic pour y aller
-  await a.click('.minimap', { position: { x: 79, y: 79 } }); await b.until('le plan emmène là où l\'on clique', a, () => Math.hypot(INSUFFLE.app.S.me.x - 9, INSUFFLE.app.S.me.y - 9) < 1.2, null, 9000);
+  const spot = await a.evaluate(() => { const b = INSUFFLE.app.game.world.space.bounds, u = 148 / Math.max(b.w, b.h); return { x: 79 + (9 - b.cx) * u, y: 79 + (9 - b.cy) * u }; }); await a.click('.minimap', { position: spot }); await b.until('le plan emmène là où l\'on clique', a, () => Math.hypot(INSUFFLE.app.S.me.x - 9, INSUFFLE.app.S.me.y - 9) < 1.2, null, 9000);
 
   // Messages
   await a.keyboard.press('Enter'); await a.keyboard.type('Bonjour <b>à tous</b> https://insuffle.com'); await a.keyboard.press('Enter');

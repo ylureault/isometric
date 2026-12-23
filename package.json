@@ -1,6 +1,6 @@
 {
   "name": "insuffle-espace",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Insuffle Espace : salle de travail virtuelle en 3D isométrique, voix de proximité et outils de facilitation",
   "main": "server/index.js",
   "scripts": {

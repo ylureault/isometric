@@ -64,7 +64,7 @@ shared/
   space.js          audition, collisions, chemins, groupes, emprise des meubles
 client/
   index.html        accueil            room.html   salle
-  js/environments.js   catalogue du mobilier et les neuf plans (lu aussi par le serveur)
+  js/environments.js   catalogue du mobilier et plans (lu aussi par le serveur)
   app/
     landing.js      page d'accueil     demo.js     salle jouable de l'accueil
     main.js         entrée de la salle
@@ -75,7 +75,7 @@ client/
     sound.js        petits sons        tag.js      gendarmes et voleurs
     board-paint.js  dessin d'un tableau, et les modèles
     ui/             lobby, hud, people, chat, share, board, animate, build, kit
-    world/          world, room, ground, furniture, avatar, materials, palette,
+    world/          world, room, terrace, ground, furniture, avatar, materials, palette,
                     fx, overlay, minimap, geo
 scripts/
   mise-en-ligne.sh  mise à jour du serveur, avec retour arrière
@@ -85,7 +85,7 @@ tests/              Jest à la racine, parcours Playwright dans tests/e2e
 
 ## 3. De l'accueil à la salle
 
-1. `POST /api/rooms` crée la salle et pose le mobilier du plan. La réponse contient un `creatorToken`.
+1. `POST /api/rooms` crée la salle et pose le mobilier du lieu commun. La réponse contient un `creatorToken`.
 2. Le navigateur range ce jeton dans son stockage local et ouvre `/r/<id>`.
 3. La page d'entrée demande `GET /api/rooms/:id` : nom, présents, mot de passe ou non.
 4. `join-room` part avec le prénom, la tenue, le mot de passe éventuel, le jeton s'il existe et un `clientId`.
@@ -108,12 +108,13 @@ tests/              Jest à la racine, parcours Playwright dans tests/e2e
 
 ## 4. L'espace : qui entend qui
 
-Tout est dans `shared/space.js`. `build(meubles, taille)` prépare l'espace. `hearing(auditeur, orateur, portée, déjà, mêmeGroupe)` rend `null`, ou un volume et une raison.
+Tout est dans `shared/space.js`. `build(meubles, taille, annexes)` prépare l'espace. `hearing(auditeur, orateur, portée, déjà, mêmeGroupe)` rend `null`, ou un volume et une raison.
 
 | Ordre | Raison | Condition | Volume |
 | --- | --- | --- | --- |
 | 1 | annonce | l'orateur parle à tous | 1 |
-| 2 | salle fermée | l'un des deux est dedans | 1 dans la même salle, sinon rien |
+| 2 | mur | une salle fermée ou la terrasse les sépare (`sealed`) | rien |
+| 2 bis | salle fermée | les deux sont dans la même | 1 |
 | 3 | estrade | l'orateur est dessus | 1 |
 | 4 | espace | même zone, même espace collab ou même table de travail | 1 |
 | 5 | distance | à portée, ou dans le même groupe | voir dessous |
@@ -124,7 +125,23 @@ Tout est dans `shared/space.js`. `build(meubles, taille)` prépare l'espace. `he
 
 **La table de travail** porte sa bulle jusqu'à 1,4 mètre autour d'elle.
 
-**Un point à connaître** : l'estrade est à sens unique. L'orateur est entendu partout, mais n'entend que ceux qui sont à portée.
+**Un point à connaître** : l'estrade est à sens unique. L'orateur est entendu dans toute la grande pièce, mais n'entend que ceux qui sont à portée.
+
+### Le lieu : une grande pièce et ses annexes
+
+`Space.place('commun', 26)` rend tout : `{ annexes, furniture }`. La grande pièce est un carré qui part de `(0, 0)`. Une **annexe** se colle à l'un de ses murs, avec une porte.
+
+```js
+{ id: 'annexe_est', side: 1, size: 'm', layout: 'cercle', name: 'Salle Simone', at: 10, door: 13.5 }
+```
+
+- `side` : 0 sud, 1 est, 2 nord, 3 ouest. `at` : où elle commence le long du mur. `door` : le milieu de la porte.
+- `size` : `s`, `m`, `l`, ou `t` pour la terrasse. `layout` : `reunion`, `cercle` ou `terrasse`.
+- `annexBox()` en tire l'emprise au sol, le mur commun et la zone de parole. Hors de la grande pièce, les coordonnées sont négatives ou plus grandes que la taille : c'est normal.
+- `zoneAt()` rend l'annexe comme un espace : `closed` pour une salle, `terrace` pour la terrasse. Le reste du code n'a rien de spécial à savoir.
+- `keepIn()` ramène un meuble tout entier dans la pièce la plus proche. `blocksDoor()` dit s'il gêne un passage. `freeDoors()` et `relocate()` dégagent les portes d'un plan.
+
+Le mobilier d'une annexe est dans la même liste que le reste : il se déplace, se sauvegarde et se diffuse pareil.
 
 Le même fichier gère les corps (rayon de 25 cm), les collisions, les portes (1,5 m), les sièges et les chemins (A* sur une grille de 40 cm, puis lissage).
 
@@ -163,7 +180,7 @@ Le serveur fabrique alors des identifiants valables 12 heures. Si vous animez da
 - Un saut de plus de 3 mètres est affiché comme une téléportation.
 - Le serveur borne la position à la salle. Il ne vérifie ni la vitesse ni les murs : ce n'est pas un jeu à score.
 
-Rassembler, répartir et changer de plan passent par le serveur, qui place chacun sur un point libre.
+Rassembler, répartir et remettre l'espace d'origine passent par le serveur, qui place chacun sur un point libre.
 
 ## 7. La 3D
 
@@ -171,7 +188,10 @@ Three.js, WebGL 2, caméra isométrique. Tous les meubles et les personnages son
 
 - `world.js` : la scène, la caméra, le rendu, la qualité.
 - `palette.js` : les cinq lumières (`jour`, `nuit`, `corporate`, `nature`, `festif`) et les teintes.
-- `furniture.js`, `avatar.js`, `room.js` : les formes.
+- `furniture.js`, `avatar.js` : les meubles et les personnages.
+- `room.js` : murs, vitres, portes et fenêtres. Un mur est haut quand il est au fond, bas quand il est devant. Le mur commun change de rôle quand la caméra vise l'intérieur d'une salle. Les portes glissent quand quelqu'un arrive.
+- `terrace.js` : la façade, le deck, le jardin et les guirlandes.
+- `ground.js` : l'ombre au pied des objets, peinte une fois dans une texture, et les flaques de lumière.
 - `overlay.js` : prénoms, visages et réactions au-dessus des têtes, en HTML.
 
 La qualité **Automatique** mesure le temps par image et allège si besoin. Une machine sans carte graphique démarre directement en léger. Sans WebGL 2, la page d'accueil reste lisible et la salle explique le problème.
@@ -206,7 +226,7 @@ Un fichier par salle : `data/rooms/<id>.json`, ou dans `DATA_DIR`.
 
 | Gardé | Pas gardé |
 | --- | --- |
-| Nom, plan, taille, lumière, portée, verrou, mot de passe, code d'invitation | Votes et résultats |
+| Nom, taille, annexes, lumière, portée, verrou, mot de passe, code d'invitation | Votes et résultats |
 | Mobilier, noms, portails, espaces | Minuteurs |
 | Tableaux : traits, textes, post-it, points, modèle, titre | Partages d'écran |
 | Notes de table | Mains levées |
@@ -217,7 +237,7 @@ Un fichier par salle : `data/rooms/<id>.json`, ou dans `DATA_DIR`.
 
 Aucune salle n'est effacée automatiquement. Pensez-y si vous devez respecter une durée de conservation.
 
-**Anciennes salles** : un fichier d'avant la version 3 est converti à la première ouverture. Tables et sous-salles deviennent du mobilier, les tableaux gardent leur contenu.
+**Anciennes salles** : un fichier d'avant la version 3 est converti à la première ouverture. Tables et sous-salles deviennent du mobilier, les tableaux gardent leur contenu. Un fichier sans `annexes` (avant la 3.1) reçoit la terrasse et les trois salles. Si la salle n'avait pas été réaménagée, elle prend le plan commun, à 26 mètres au moins. Sinon, son mobilier ne bouge pas, sauf ce qui boucherait une porte.
 
 ## 10. API HTTP
 
@@ -225,7 +245,7 @@ Aucune salle n'est effacée automatiquement. Pensez-y si vous devez respecter un
 | --- | --- | --- |
 | `GET /health` | État du serveur | `{ status, version, rooms, uptime }` |
 | `POST /api/rooms` | Créer une salle. Corps : `name`, `code`, et au choix `environment`, `gridSize`, `password` | `{ roomId, url, creatorToken }` |
-| `GET /api/rooms/:id` | Informations publiques | nom, plan, présents, verrou, mot de passe ou non |
+| `GET /api/rooms/:id` | Informations publiques | nom, plan, annexes, présents, verrou, mot de passe ou non |
 | `GET /api/invite/:code` | Trouver une salle par son code | `{ roomId, url }` |
 | `GET /api/ice` | Serveurs STUN et TURN | `{ iceServers }` |
 | `GET /`, `GET /r/:id` | Accueil, salle | HTML |
@@ -238,10 +258,10 @@ Exemple :
 
 ```bash
 curl -X POST https://votre-site/api/rooms -H 'Content-Type: application/json' \
-  -d '{"name":"Atelier","environment":"world-cafe","gridSize":20,"code":"votre-code"}'
+  -d '{"name":"Atelier","code":"votre-code"}'
 ```
 
-`environment` : `open-space`, `bureau`, `salle-de-conference`, `coworking`, `world-cafe`, `forum-ouvert`, `cercle`, `fishbowl`, `1-2-4-all`. `gridSize` : de 10 à 100.
+`environment` et `gridSize` sont facultatifs, et l'interface ne les propose pas. Sans eux, c'est le lieu commun, à 26 mètres. Les autres plans restent dans le code, pour plus tard : `open-space`, `bureau`, `salle-de-conference`, `coworking`, `world-cafe`, `forum-ouvert`, `cercle`, `fishbowl`, `1-2-4-all`. `gridSize` : de 10 à 100.
 
 ## 11. Événements temps réel
 
@@ -271,7 +291,7 @@ Le navigateur envoie, le serveur vérifie, applique, puis diffuse. La plupart r�
 | `kick-participant` | A | `participant-left`, et `kicked` à la personne |
 | `promote-admin` | A | `role-changed` |
 | `update-room`, `update-theme` | A | `room-updated`, `theme-changed` |
-| `change-environment`, `resize-grid` | A | `layout-changed` |
+| `reset-layout`, `change-environment`, `resize-grid` | A | `layout-changed`. L'interface n'utilise que le premier. |
 | `add-furniture`, `update-furniture`, `remove-furniture` | A | `furniture-changed`, `furniture-removed` |
 | `board-clear` | A | `board-cleared` |
 | `game-event` | A pour `start` et `stop` | `game-event` |
@@ -400,8 +420,8 @@ Vérifiez ensuite que `/health` affiche la bonne `version`. Les personnes en sal
 ## 16. Tester
 
 ```bash
-npm test                          # 96 tests : règles d'espace, salles, serveur
-npm run test:e2e                  # 8 parcours réels dans Chromium
+npm test                          # 122 tests : règles d'espace, salles, serveur
+npm run test:e2e                  # 9 parcours réels dans Chromium
 npm run test:e2e -- voix ecran    # seulement ceux-là
 ```
 
@@ -422,7 +442,7 @@ npm run dev      # http://localhost:3000, redémarre à chaque changement du ser
 2. Dessinez-le dans `client/app/world/furniture.js`.
 3. Il apparaît dans le catalogue, avec sa vignette. Le serveur l'accepte aussitôt.
 
-**Ajouter un plan** : une entrée dans `presets` ou `facilitationPresets` du même fichier, puis son nom dans `ENVIRONMENTS` de `shared/constants.js`. Lancez `node scripts/apercus.js` pour son image. Les tests vérifient chaque plan de 10 à 40 mètres : rien d'encastré, tout est atteignable.
+**Ajouter un plan** : une entrée dans `presets` ou `facilitationPresets` du même fichier, puis son nom dans `ENVIRONMENTS` de `shared/constants.js`. Les tests vérifient chaque plan de 10 à 40 mètres : rien d'encastré, tout est atteignable, terrasse et salles comprises. L'interface ne propose pas encore de choisir un plan : le lieu est toujours le même.
 
 **Ajouter un événement** : la règle dans `room-manager.js`, l'écoute dans `realtime.js`, la réception dans `net.js`. Vérifiez le droit côté serveur, toujours.
 

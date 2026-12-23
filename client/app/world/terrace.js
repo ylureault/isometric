@@ -43,7 +43,7 @@ export class Garden {
     // Le terrain : herbe, terre, puis le même socle marine que le reste.
     const b = new Build({ ao: 0 });
     b.box(w, 0.12, h, cx, -0.15, cz, GRASS[0], { r: 0.05, seg: 2 }); b.box(w - 0.02, 0.26, h - 0.02, cx, -0.4, cz, '#8a6548', { r: 0.1, seg: 3 }); b.box(w - 0.1, 0.26, h - 0.1, cx, -0.63, cz, C.navy, { r: 0.08, seg: 3 });
-    for (let i = 0; i < 26; i++) { const [px, pz] = this._spot(0.35); b.disc(0.25 + rnd() * 0.5, 0.012, px, -0.034, pz, GRASS[1 + i % 2], { flat: true, sx: 1.3 }); } // l'herbe n'est jamais d'un seul vert
+    for (let i = 0; i < 26; i++) { const q = 0.25 + rnd() * 0.5, [px, pz] = this._spot(q * 1.3 + 0.1); b.disc(q, 0.012, px, -0.034, pz, GRASS[1 + i % 2], { flat: true, sx: 1.3 }); } // l'herbe n'est jamais d'un seul vert
     // Le deck et sa bordure.
     const tex = deckTexture(), g = new THREE.PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2), uv = g.attributes.uv, p = g.attributes.position;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + x0) / 3.2, -(p.getZ(i) + y0) / 3.2);

@@ -1,9 +1,9 @@
-// Page d'accueil : la salle vivante, le choix du plan, la création, le code d'invitation.
+// Page d'accueil : la salle vivante, la création, le code d'invitation.
 
 import { demo } from './demo.js';
 import { $, el, fill, local } from './util.js';
 
-const { Environments, CONSTANTS } = window.INSUFFLE, base = document.body.dataset.base;
+const base = document.body.dataset.base;
 const all = (s) => [...document.querySelectorAll(s)];
 
 /* ---------- La salle vivante ---------- */
@@ -18,17 +18,8 @@ const soon = () => (window.requestIdleCallback ? requestIdleCallback(light, { ti
 const paint = () => all('#skies button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sky === hero.dataset.sky));
 $('#skies').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || !stage) return; hero.dataset.sky = b.dataset.sky; stage.theme(b.dataset.sky); paint(); });
 
-/* ---------- Choix du plan ---------- */
-const form = $('#create'), env = form.elements.environment, shot = $('#plan-shot'), hint = $('#plan-hint');
-function pick(id) {
-  if (!CONSTANTS.ENVIRONMENTS.includes(id)) return;
-  env.value = id; const p = Environments.getPreset(id); shot.src = `${base}/client/img/plans/${id}.jpg`; shot.alt = `La salle au plan « ${p.name} »`; hint.textContent = p.description;
-}
-for (const id of CONSTANTS.ENVIRONMENTS) env.append(el('option', { value: id }, Environments.getPreset(id).name));
-env.addEventListener('change', () => pick(env.value)); pick('open-space');
-all('[data-plan]').forEach((a) => a.addEventListener('click', () => { pick(a.dataset.plan); setTimeout(() => form.elements.name.focus({ preventScroll: true }), 500); }));
-
 /* ---------- Ouvrir une salle ---------- */
+const form = $('#create');
 const CONTACT = () => el('a', { href: 'https://www.insuffle.com/contactez-nous/', target: '_blank', rel: 'noopener' }, 'Demandez-nous un code');
 const SAY = {
   invalid_code: () => ['Ce code de création n\'est pas le bon. ', CONTACT(), '.'], name_required: () => ['Donnez un nom à votre salle.'], too_many_requests: () => ['Trop d\'essais à la suite. Attendez une minute.'],
@@ -47,7 +38,7 @@ form.addEventListener('submit', async (e) => {
   const name = f.name.value.trim(), code = f.code.value.trim(), password = f.password.value.trim();
   if (!name) return fail(box, 'name_required', f.name); if (!code) return fail(box, 'invalid_code', f.code);
   busy(form, true, 'On prépare la salle…');
-  const r = await api('/api/rooms', { name, code, password: password || undefined, environment: env.value, gridSize: +f.gridSize.value });
+  const r = await api('/api/rooms', { name, code, password: password || undefined });
   if (r.error) { busy(form, false); return fail(box, r.error, r.error === 'invalid_code' ? f.code : null); }
   local.set('creatorToken:' + r.roomId, r.creatorToken);
   try { sessionStorage.setItem('insuffleCreateCode', code); sessionStorage.setItem('insuffle_nouvelle', r.roomId); } catch (x) { /* navigation privée */ }
@@ -68,7 +59,7 @@ all('form.join').forEach((j) => j.addEventListener('submit', async (e) => {
   const mine = local.json('insuffle_recent', []).filter((r) => r && r.id).slice(0, 6); if (!mine.length) return;
   const live = (await Promise.all(mine.map(async (r) => { const d = await api('/api/rooms/' + encodeURIComponent(r.id)); return d.error ? null : { r, d }; }))).filter(Boolean); if (!live.length) return;
   const when = (t) => { const d = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t || Date.now()).setHours(0, 0, 0, 0)) / 864e5); return d <= 0 ? 'aujourd\'hui' : d === 1 ? 'hier' : `il y a ${d} jours`; };
-  fill($('#rooms-list'), ...live.map(({ r, d }) => el('a.room', { href: '/r/' + r.id }, el('img', { src: `${base}/client/img/plans/${d.environment}.jpg`, alt: '', loading: 'lazy' }), el('span', {}, el('strong', {}, d.name), el('small' + (d.participantCount ? '.live' : ''), {}, d.closed ? 'Fermée' : d.participantCount ? (d.participantCount > 1 ? d.participantCount + ' personnes dedans' : 'Une personne dedans') : 'Vue ' + when(r.at))))));
+  fill($('#rooms-list'), ...live.map(({ r, d }) => el('a.room', { href: '/r/' + r.id }, el('img', { src: `${base}/client/img/plans/commun.jpg`, alt: '', loading: 'lazy' }), el('span', {}, el('strong', {}, d.name), el('small' + (d.participantCount ? '.live' : ''), {}, d.closed ? 'Fermée' : d.participantCount ? (d.participantCount > 1 ? d.participantCount + ' personnes dedans' : 'Une personne dedans') : 'Vue ' + when(r.at))))));
   $('#rooms').hidden = false;
 })();
 

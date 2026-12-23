@@ -3,7 +3,7 @@
 Comment marche une salle Insuffle Espace, du premier clic à la fin de l'atelier.
 La partie technique est dans [TECHNIQUE.md](TECHNIQUE.md).
 
-<img src="../client/img/scenes/salle.jpg" alt="Une salle vue de haut, avec ses tables, son estrade et ses participants" width="760">
+<img src="../client/img/scenes/lieu.jpg" alt="Le lieu vu de haut : la grande pièce, trois salles de réunion et la terrasse" width="760">
 
 **Sommaire**
 
@@ -32,8 +32,10 @@ La partie technique est dans [TECHNIQUE.md](TECHNIQUE.md).
 
 - Vous êtes un personnage dans une salle. Vous cliquez au sol, il marche.
 - **Vous approchez quelqu'un, vous vous parlez.** Vous vous éloignez, sa voix baisse, puis se coupe.
-- Une table, un espace dessiné ou une salle vitrée forment un groupe à part.
-- Sur l'estrade, toute la salle vous entend.
+- **Vous passez la porte d'une salle de réunion : tout le monde s'y entend, et rien ne sort.**
+- La terrasse, c'est la pause café. On y parle à qui est près, sans gêner la grande pièce.
+- Autour d'une table de travail ou dans un espace dessiné, on forme un groupe à part.
+- Sur l'estrade, toute la grande pièce vous entend.
 - Les tableaux, les écrans et les post-it sont des objets de la salle. On s'en approche et on les ouvre.
 - Pas de compte. Un lien suffit pour entrer, et le même lien marche encore des semaines après.
 
@@ -44,14 +46,28 @@ Sur la page d'accueil, bloc « Ouvrez la porte » :
 | Champ | À savoir |
 | --- | --- |
 | **Nom de la salle** | Il s'affiche à l'entrée et dans l'aperçu du lien partagé. Modifiable ensuite. |
-| **Plan de départ** | Neuf plans, décrits au chapitre 12. On peut en changer plus tard. |
-| **Taille** | De la petite équipe au grand séminaire. Modifiable ensuite, de 12 à 40 mètres de côté. |
 | **Code de création** | Il évite que n'importe qui ouvre des salles sur votre site. Il est choisi par la personne qui gère le serveur. |
 | **Mot de passe** | Facultatif. Il est demandé à chaque invité. |
 
 > **Important.** Le droit d'animer est gardé par **le navigateur qui a créé la salle**. Depuis un autre ordinateur, ou après avoir effacé les données du navigateur, vous entrez comme simple participant. Avant une séance, confiez l'animation à une deuxième personne : c'est votre roue de secours.
 
 La page d'accueil garde aussi vos dernières salles, dans « Vos salles ».
+
+### Le lieu
+
+Il n'y a rien à choisir. Chaque salle ouvre sur **le même lieu**, meublé et prêt.
+
+| Pièce | On y trouve | On s'y entend |
+| --- | --- | --- |
+| **La grande pièce**, 26 mètres de côté | Une estrade, un grand écran, des rangs de chaises, une table ronde, un salon, une table de travail, des mange-debout, des tableaux | De proche en proche, voir le chapitre 5 |
+| **Pause café**, la terrasse, au sud | Un comptoir, des parasols, un brasero, des bancs, un jardin | De proche en proche. Le bruit ne passe pas dans la grande pièce. |
+| **Salle Simone**, à l'est | Huit chaises en cercle, un écran, un tableau | Tous ensemble |
+| **Salle Piaf**, au nord | Une table pour huit, un écran, un tableau | Tous ensemble |
+| **Salle Coltrane**, à l'ouest | Une grande table pour seize, un écran, un tableau | Tous ensemble |
+
+Les portes sont encadrées de jaune. Elles s'ouvrent quand on arrive.
+
+> **Vos salles d'avant** ont gagné la terrasse et les trois salles de réunion. Si vous aviez déplacé des meubles, votre pièce est restée comme vous l'aviez faite. Sinon, elle a pris le nouveau plan. Les tableaux ont gardé leur contenu.
 
 ## 3. Inviter et entrer
 
@@ -81,6 +97,7 @@ La prochaine fois, le navigateur se souvient de son prénom, de son personnage e
 | Me lever | Marcher, ou `E` |
 | Rejoindre quelqu'un | Clic sur la personne, puis « Aller lui parler » |
 | Suivre quelqu'un | Clic sur la personne, puis « Suivre ». Marcher vous détache. |
+| Aller dans une autre pièce | Clic sur son nom, dans la liste en bas à gauche. Au téléphone : **Plus**, puis « Aller ». Le chiffre dit combien de personnes y sont. |
 | Aller à l'autre bout | Clic sur le petit plan, en bas à gauche |
 | Changer d'endroit d'un coup | Passer dans un portail relié |
 
@@ -100,24 +117,24 @@ Les personnages contournent les meubles et passent par les portes. Ils ne traver
 
 C'est le cœur de la salle. Les règles s'appliquent **dans cet ordre**. La première qui convient l'emporte.
 
-1. **L'annonce.** Une personne qui anime a cliqué sur « Parler à tous » : toute la salle l'entend, même les salles fermées.
-2. **La salle fermée.** Dedans, on s'entend entre soi. Rien ne sort, rien n'entre.
-3. **L'estrade.** La personne qui est dessus est entendue par toute la salle, sauf par les salles fermées. Elle, elle n'entend le public que s'il est à portée.
+1. **L'annonce.** Une personne qui anime a cliqué sur « Parler à tous » : tout le monde l'entend, partout : grande pièce, terrasse et salles de réunion.
+2. **La pièce où l'on est.** Un mur arrête la voix, toujours. Dans une **salle de réunion**, tout le monde s'entend, d'un bout à l'autre, à plein volume. Rien ne sort, rien n'entre. Sur la **terrasse**, on s'entend entre soi, à la distance.
+3. **L'estrade.** La personne qui est dessus est entendue par toute la grande pièce. Pas par la terrasse, ni par les salles. Elle, elle n'entend le public que s'il est à portée.
 4. **L'espace partagé.** Autour d'une table de travail, dans une zone de discussion ou un espace collab, on s'entend d'un bout à l'autre, à plein volume. La voix ne porte pas au-delà.
 5. **La distance.** Partout ailleurs, la portée décide. À moins de la moitié de la portée environ, le volume est plein. Ensuite il baisse jusqu'au bord. Au-delà, plus rien.
 
 <table>
 <tr>
 <td><img src="../client/img/scenes/table.jpg" alt="Un groupe autour d'une table" width="250"></td>
-<td><img src="../client/img/scenes/vitree.jpg" alt="Une salle vitrée fermée" width="250"></td>
+<td><img src="../client/img/scenes/vitree.jpg" alt="Une salle de réunion vitrée" width="250"></td>
 <td><img src="../client/img/scenes/estrade.jpg" alt="Une personne sur l'estrade" width="250"></td>
 </tr>
-<tr><td align="center">Autour de la table</td><td align="center">Salle fermée</td><td align="center">Sur l'estrade</td></tr>
+<tr><td align="center">Autour de la table</td><td align="center">Dans une salle de réunion</td><td align="center">Sur l'estrade</td></tr>
 </table>
 
 **Le cercle au sol** montre la conversation. Quand une troisième personne arrive, il s'agrandit pour l'inclure. Dans un même cercle, deux personnes un peu éloignées s'entendent encore, plus doucement.
 
-**Savoir qui m'écoute** : le bandeau en haut de l'écran le dit en permanence. « Vous parlez avec Léa », « Sur l'estrade : toute la salle vous entend », « Salle fermée : personne n'entend de l'extérieur »… Cliquez dessus pour voir la liste des personnes qui vous entendent, et de celles que vous entendez sans qu'elles vous entendent.
+**Savoir qui m'écoute** : le bandeau en haut de l'écran le dit en permanence. « Vous parlez avec Léa », « Sur l'estrade : toute la grande pièce vous entend », « Salle Piaf : avec Léa, personne d'autre n'entend »… Cliquez dessus pour voir la liste des personnes qui vous entendent, et de celles que vous entendez sans qu'elles vous entendent.
 
 **La portée** se règle dans l'onglet **La salle** :
 
@@ -131,7 +148,7 @@ C'est le cœur de la salle. Les règles s'appliquent **dans cet ordre**. La prem
 
 Un curseur permet toute valeur entre 0,5 et 15 mètres.
 
-> **Un cercle de chaises ne crée pas de groupe à lui seul.** Dans les plans « Cercle », « Fishbowl » et « Forum ouvert », le grand cercle marche à la distance. Si les personnes d'en face s'entendent mal, montez la portée à 6 m.
+> **Un cercle de chaises ne crée pas de groupe à lui seul.** Dans la grande pièce, un cercle marche à la distance. Si les personnes d'en face s'entendent mal, montez la portée à 6 m, ou installez-vous dans la salle Simone : elle a déjà son cercle.
 
 ## 6. Micro, caméra, réglages
 
@@ -224,9 +241,9 @@ Le bouton **Animer** apparaît pour les personnes qui animent.
 
 | Outil | Ce qui se passe |
 | --- | --- |
-| **Parler à tous** | Toute la salle vous entend, où que vous soyez, salles fermées comprises. Recliquez pour arrêter. |
+| **Parler à tous** | Tout le monde vous entend, où que vous soyez, terrasse et salles de réunion comprises. Recliquez pour arrêter. |
 | **Rassembler** | Tout le monde arrive autour de vous. |
-| **Répartir** | De 2 à 10 groupes au hasard, avec ou sans vous. Chacun est emmené dans un espace de la salle. S'il n'y a pas assez d'espaces, des cercles se forment assez loin les uns des autres. |
+| **Répartir** | De 2 à 10 groupes au hasard, avec ou sans vous. Les salles de réunion se remplissent d'abord, puis les espaces de la grande pièce. Chacun y est emmené. S'il n'y a pas assez d'espaces, des cercles se forment assez loin les uns des autres. |
 | **Tirer au sort** | Un projecteur se pose sur quelqu'un. Les absents ne sont pas tirés. |
 
 ### Le temps
@@ -270,12 +287,13 @@ Dans la liste Personnes, « Couper tous les micros » fait le silence d'un coup.
 
 ### Un déroulé type
 
-1. **Avant** : choisissez le plan, nommez les tables, posez une question en haut de chaque tableau. Confiez l'animation à une deuxième personne.
+1. **Avant** : nommez les tables, posez une question en haut de chaque tableau. Confiez l'animation à une deuxième personne.
 2. **Accueil** : laissez les gens marcher et se croiser. C'est leur prise en main.
 3. **Lancer** : « Rassembler », puis montez sur l'estrade ou cliquez sur « Parler à tous ».
-4. **En groupes** : « Répartir », minuteur, puis passez de table en table. Vous entendez chaque groupe en vous approchant.
+4. **En groupes** : « Répartir », minuteur, puis passez de salle en salle. Dès la porte franchie, vous entendez le groupe.
 5. **Mise en commun** : « Rassembler » autour d'un tableau. Trois votes chacun sur les post-it.
-6. **Clore** : ROTI, puis récapitulatif et images des tableaux.
+6. **La pause** : tout le monde sur la terrasse. Mettez le minuteur, « Rassembler » à la fin.
+7. **Clore** : ROTI, puis récapitulatif et images des tableaux.
 
 ## 12. Aménager
 
@@ -289,7 +307,9 @@ Bouton **Aménager**, ou `B`. Réservé aux personnes qui animent. Tout le monde
 - **Nommer** : double-clic sur l'objet choisi.
 - **Dupliquer** `Ctrl`+`D`, **supprimer** `Suppr`, **annuler** `Ctrl`+`Z`, **rétablir** `Ctrl`+`Y`.
 
-Un objet qui ne peut pas aller là devient rouge. Deux espaces ne se chevauchent jamais.
+On aménage partout : la grande pièce, la terrasse et les salles de réunion. Les pièces elles-mêmes et leurs portes ne bougent pas.
+
+Un objet qui ne peut pas aller là devient rouge. Deux espaces ne se chevauchent jamais, et le passage devant une porte reste libre.
 
 ### Le catalogue
 
@@ -299,6 +319,7 @@ Un objet qui ne peut pas aller là devient rouge. Deux espaces ne se chevauchent
 | **Travailler** | Table de travail, Tableau blanc, Mur de post-it, Paperboard, Écran, Pupitre |
 | **Tables** | Bureau, Table ronde, Grande table, Mange-debout, Table basse |
 | **S'asseoir** | Chaise, Pouf, Canapé |
+| **Terrasse** | Comptoir à café, Table à parasol, Table de bistrot, Chaise de jardin, Canapé de jardin, Banc, Brasero, Arbre, Jardinière |
 | **Ambiance** | Plante, Palmier, Tapis, Grand tapis, Lampadaire |
 
 **Quel espace pour quoi ?**
@@ -310,21 +331,9 @@ Un objet qui ne peut pas aller là devient rouge. Deux espaces ne se chevauchent
 - **Table ronde, grande table, bureau** : du mobilier. **Ils ne créent pas de groupe.** Pour que toute la table s'entende, posez une zone de discussion autour.
 - **Portail** : posez-en deux à la suite, ils se relient tout seuls. On entre dans l'un, on sort de l'autre.
 
-### Les neuf plans
+### Revenir au départ
 
-| Plan | Pour quoi | |
-| --- | --- | --- |
-| **Open space** | Se retrouver et bosser. Une estrade, des tables, un salon, une salle fermée. | <img src="../client/img/plans/open-space.jpg" alt="" width="150"> |
-| **Bureau** | Des postes de travail, un coin réunion et de quoi afficher. | <img src="../client/img/plans/bureau.jpg" alt="" width="150"> |
-| **Salle de conférence** | Une estrade, un public. | <img src="../client/img/plans/salle-de-conference.jpg" alt="" width="150"> |
-| **Coworking** | Quatre ambiances dans une salle : brainstorm, focus, détente, réunion. | <img src="../client/img/plans/coworking.jpg" alt="" width="150"> |
-| **World café** | De petites tables, chacune son paperboard. Les idées passent de l'une à l'autre. | <img src="../client/img/plans/world-cafe.jpg" alt="" width="150"> |
-| **Forum ouvert** | Le grand cercle, la place du marché, un coin par sujet. | <img src="../client/img/plans/forum-ouvert.jpg" alt="" width="150"> |
-| **Fishbowl** | Cinq chaises débattent, les autres écoutent. Une chaise reste libre. | <img src="../client/img/plans/fishbowl.jpg" alt="" width="150"> |
-| **1-2-4-Tous** | Seul, à deux, à quatre, puis tous. Un coin pour chaque temps. | <img src="../client/img/plans/1-2-4-all.jpg" alt="" width="150"> |
-| **Cercle** | Codéveloppement, rétro, CODIR. Un cercle resserré, un paperboard. | <img src="../client/img/plans/cercle.jpg" alt="" width="150"> |
-
-**Changer de plan en cours de route** remplace les meubles du plan de départ. Ceux que vous avez ajoutés restent à leur place. Le contenu des tableaux suit, sur les tableaux du même type du nouveau plan. S'il y en a moins qu'avant, les derniers ne sont plus affichés.
+Onglet **La salle**, « Remettre l'espace d'origine ». Tous les meubles reprennent leur place. Ceux que vous aviez ajoutés s'en vont, **sauf les tableaux et les tables de travail où quelque chose est écrit**. Rien de ce qui a été écrit n'est perdu.
 
 ## 13. Régler la salle
 
@@ -335,9 +344,8 @@ Onglet **La salle**, pour les personnes qui animent :
 - **Verrouiller l'entrée** : plus personne de nouveau n'entre. Les personnes qui animent, et celles qui sont sorties depuis moins de cinq minutes, peuvent revenir.
 - **Mot de passe** : en mettre un, le changer, le retirer. Les personnes déjà là restent.
 - **Lumière** : Jour, Nuit, Corporate, Nature, Festif.
-- **Taille** : 12, 16, 20, 28 ou 40 mètres.
-- **Plan de départ**.
-- **Exporter la configuration** : un fichier avec le plan et les réglages. C'est une copie de sûreté : on ne peut pas encore le réimporter depuis l'interface.
+- **Remettre l'espace d'origine**, voir le chapitre 12.
+- **Exporter la configuration** : un fichier avec le mobilier et les réglages. C'est une copie de sûreté : on ne peut pas encore le réimporter depuis l'interface.
 - **Fermer la salle** : tout le monde sort. Le contenu est gardé. Seule la personne qui l'a créée peut la fermer et la rouvrir.
 
 ## 14. Qui a le droit de faire quoi
@@ -353,7 +361,7 @@ Il y a trois rôles. La **personne qui a créé** la salle, celles à qui elle *
 | Parler à tous, rassembler, répartir, tirer au sort | | ✓ | ✓ |
 | Minuteur, votes, effets, jeu | | ✓ | ✓ |
 | Couper un micro, faire venir, retirer quelqu'un | | ✓ | ✓ |
-| Aménager, changer la taille, le plan, la lumière | | ✓ | ✓ |
+| Aménager, remettre l'espace d'origine, changer la lumière | | ✓ | ✓ |
 | Tout effacer sur un tableau | | ✓ | ✓ |
 | Verrouiller, mettre un mot de passe | | ✓ | ✓ |
 | Confier l'animation | | ✓ | ✓ |
@@ -366,7 +374,7 @@ La personne qui a créé la salle ne peut être ni coupée ni retirée par les a
 
 | Reste, même des semaines après | Disparaît |
 | --- | --- |
-| Le plan, les meubles, les noms des espaces | La voix, la caméra, l'écran partagé : rien n'est enregistré |
+| Les meubles, les noms des espaces | La voix, la caméra, l'écran partagé : rien n'est enregistré |
 | Les tableaux, les post-it et leurs points | **Les résultats des votes** |
 | Les notes de table | Les minuteurs |
 | Les 200 derniers messages à toute la salle | Les messages « autour de moi » |
@@ -401,7 +409,7 @@ La touche `?` affiche la liste dans la salle, adaptée à votre clavier.
 Regardez le bandeau en haut : êtes-vous à portée ? Le micro est-il barré ? Dans les réglages, la barre bouge-t-elle quand vous parlez ? Si la personne qui anime a coupé votre micro, elle seule peut vous rendre la parole.
 
 **Je n'entends personne.**
-Cliquez une fois dans la page : certains navigateurs retiennent le son avant le premier clic. Vérifiez la sortie audio et le volume des voix. Regardez aussi si vous n'êtes pas dans une salle fermée.
+Cliquez une fois dans la page : certains navigateurs retiennent le son avant le premier clic. Vérifiez la sortie audio et le volume des voix. Regardez aussi si un mur ne vous sépare pas : une salle de réunion et la terrasse gardent les voix pour elles.
 
 **« La voix ne passe pas avec… »**
 C'est souvent le réseau d'une des deux personnes, surtout derrière un pare-feu d'entreprise. Essayez en partage de connexion depuis son téléphone. Si le cas revient, il faut un relais TURN sur le serveur (voir [TECHNIQUE.md](TECHNIQUE.md#relais-turn)).

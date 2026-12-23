@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Insuffle Espace : la salle en 3D où l'on se parle en s'approchant</title>
-<meta name="description" content="Réunissez votre équipe dans une salle en 3D. On marche, on s'approche, on se parle. Tableaux, écran partagé, formats de facilitation. Sans compte.">
+<meta name="description" content="Réunissez votre équipe dans une salle en 3D. On marche, on s'approche, on se parle. Tableaux, écran partagé, salles de réunion, terrasse. Sans compte.">
 <link rel="canonical" href="{{ORIGIN}}/">
 <meta name="theme-color" content="#02040a">
 <meta property="og:type" content="website">
@@ -27,7 +27,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"Organization","@id":"https://www.insuffle.com/#org","name":"Insuffle","url":"https://www.insuffle.com/","founder":{"@type":"Person","name":"Yoan Lureault"}},
-{"@type":"WebApplication","name":"Insuffle Espace","url":"{{ORIGIN}}/","applicationCategory":"BusinessApplication","operatingSystem":"Navigateur web","inLanguage":"fr","publisher":{"@id":"https://www.insuffle.com/#org"},"description":"Une salle de réunion en 3D où l'on se parle en s'approchant, avec tableaux, écran partagé et formats de facilitation."},
+{"@type":"WebApplication","name":"Insuffle Espace","url":"{{ORIGIN}}/","applicationCategory":"BusinessApplication","operatingSystem":"Navigateur web","inLanguage":"fr","publisher":{"@id":"https://www.insuffle.com/#org"},"description":"Une salle de réunion en 3D où l'on se parle en s'approchant, avec tableaux, écran partagé, salles de réunion et terrasse."},
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"Faut-il créer un compte ?","acceptedAnswer":{"@type":"Answer","text":"Non. Les invités cliquent sur le lien, donnent un prénom et entrent. Seule la personne qui ouvre une salle a besoin d'un code de création."}},
 {"@type":"Question","name":"Où trouver un code de création ?","acceptedAnswer":{"@type":"Answer","text":"Chez nous. Écrivez-nous depuis insuffle.com, on vous répond."}},
@@ -46,7 +46,7 @@
   <div id="scene" data-sky="jour"><img class="fallback" src="{{BASE}}/client/img/scenes/salle.jpg" alt="" width="1600" height="1000"></div>
   <header>
     <a class="logo" href="/" aria-label="Insuffle, accueil"><img src="{{BASE}}/client/img/logo.png" alt="Insuffle" width="112" height="56"></a>
-    <nav aria-label="Sections"><a href="#voix">La voix</a><a href="#formats">Les formats</a><a href="#outils">Les outils</a><a href="#questions">Questions</a></nav>
+    <nav aria-label="Sections"><a href="#voix">La voix</a><a href="#lieu">Le lieu</a><a href="#outils">Les outils</a><a href="#questions">Questions</a></nav>
     <a class="btn primary" href="#creer">Créer une salle</a>
   </header>
   <div class="pitch">
@@ -77,24 +77,19 @@
   <div class="four">
     <figure class="rise"><img src="{{BASE}}/client/img/scenes/approche.jpg" alt="Trois personnages discutent debout, entourés d'un cercle jaune au sol" width="960" height="720" loading="lazy"><figcaption><h3>Vous vous approchez</h3><p>La conversation s'ouvre toute seule. Un cercle au sol montre qui vous entend. À deux, à trois, à dix.</p></figcaption></figure>
     <figure class="rise"><img src="{{BASE}}/client/img/scenes/table.jpg" alt="Un groupe assis autour d'une table" width="960" height="720" loading="lazy"><figcaption><h3>Vous vous asseyez</h3><p>Autour de la table, on s'entend d'un bout à l'autre. La table d'à côté mène sa propre discussion.</p></figcaption></figure>
-    <figure class="rise"><img src="{{BASE}}/client/img/scenes/vitree.jpg" alt="Une salle vitrée fermée avec des personnages à l'intérieur" width="960" height="720" loading="lazy"><figcaption><h3>Vous fermez la porte</h3><p>Dans une salle vitrée, rien ne sort et rien n'entre. Pour ce qui se dit à trois.</p></figcaption></figure>
+    <figure class="rise"><img src="{{BASE}}/client/img/scenes/vitree.jpg" alt="Un groupe réuni dans une salle vitrée, une personne passe la porte" width="960" height="720" loading="lazy"><figcaption><h3>Vous passez une porte</h3><p>Dans une salle de réunion, tout le monde s'entend, près ou loin. Et rien ne sort.</p></figcaption></figure>
     <figure class="rise"><img src="{{BASE}}/client/img/scenes/estrade.jpg" alt="Une personne sur l'estrade parle devant un public" width="960" height="720" loading="lazy"><figcaption><h3>Vous montez sur l'estrade</h3><p>Toute la salle vous entend. Vous redescendez, les groupes reprennent.</p></figcaption></figure>
   </div>
 </div></section>
 
-<section id="formats"><div class="wrap">
-  <h2 class="rise">Le format change. La salle <span class="hl r">AUSSI.</span></h2>
-  <p class="lead rise">Neuf plans, montés et prêts. Un clic pour partir avec l'un d'eux. Ensuite vous déplacez ce que vous voulez.</p>
-  <div class="plans">
-    <a class="rise" href="#creer" data-plan="open-space"><img src="{{BASE}}/client/img/plans/open-space.jpg" alt="" width="880" height="600" loading="lazy"><strong>Open space</strong><span>Une estrade, un salon, une salle fermée. Pour se retrouver et bosser.</span></a>
-    <a class="rise" href="#creer" data-plan="world-cafe"><img src="{{BASE}}/client/img/plans/world-cafe.jpg" alt="" width="880" height="600" loading="lazy"><strong>World café</strong><span>De petites tables, chacune son paperboard. Les idées passent de l'une à l'autre.</span></a>
-    <a class="rise" href="#creer" data-plan="fishbowl"><img src="{{BASE}}/client/img/plans/fishbowl.jpg" alt="" width="880" height="600" loading="lazy"><strong>Fishbowl</strong><span>Cinq chaises débattent, les autres écoutent. Une chaise reste libre.</span></a>
-    <a class="rise" href="#creer" data-plan="forum-ouvert"><img src="{{BASE}}/client/img/plans/forum-ouvert.jpg" alt="" width="880" height="600" loading="lazy"><strong>Forum ouvert</strong><span>Le grand cercle, la place du marché, un coin par sujet.</span></a>
-    <a class="rise" href="#creer" data-plan="1-2-4-all"><img src="{{BASE}}/client/img/plans/1-2-4-all.jpg" alt="" width="880" height="600" loading="lazy"><strong>1-2-4-Tous</strong><span>Seul, à deux, à quatre, puis tous. Un coin pour chaque temps.</span></a>
-    <a class="rise" href="#creer" data-plan="cercle"><img src="{{BASE}}/client/img/plans/cercle.jpg" alt="" width="880" height="600" loading="lazy"><strong>Cercle</strong><span>Un cercle resserré, un paperboard. Codév, rétro, CODIR.</span></a>
-    <a class="rise" href="#creer" data-plan="salle-de-conference"><img src="{{BASE}}/client/img/plans/salle-de-conference.jpg" alt="" width="880" height="600" loading="lazy"><strong>Conférence</strong><span>Une estrade, un public. Celui qui monte parle à toute la salle.</span></a>
-    <a class="rise" href="#creer" data-plan="coworking"><img src="{{BASE}}/client/img/plans/coworking.jpg" alt="" width="880" height="600" loading="lazy"><strong>Coworking</strong><span>Quatre ambiances dans une salle. On circule, on se croise.</span></a>
-    <a class="rise" href="#creer" data-plan="bureau"><img src="{{BASE}}/client/img/plans/bureau.jpg" alt="" width="880" height="600" loading="lazy"><strong>Bureau</strong><span>Des postes de travail et un coin réunion. Pour bosser côte à côte.</span></a>
+<section id="lieu"><div class="wrap">
+  <h2 class="rise">Une grande pièce, trois salles, une <span class="hl r">TERRASSE.</span></h2>
+  <p class="lead rise">Le lieu est monté, meublé, prêt. C'est toujours le même : on s'y repère dès la deuxième fois.</p>
+  <figure class="overview rise"><img src="{{BASE}}/client/img/scenes/lieu.jpg" alt="Le lieu vu d'en haut : la grande pièce avec son estrade, trois salles de réunion vitrées et une terrasse arborée" width="1600" height="900" loading="lazy"></figure>
+  <div class="spots">
+    <figure class="rise"><img src="{{BASE}}/client/img/scenes/grande-piece.jpg" alt="La grande pièce : une estrade et des chaises en arc de cercle" width="880" height="600" loading="lazy"><figcaption><h3>La grande pièce</h3><p>Une estrade, un grand écran, des tables, un salon. On s'y retrouve à plusieurs groupes sans se marcher dessus.</p></figcaption></figure>
+    <figure class="rise"><img src="{{BASE}}/client/img/scenes/reunion.jpg" alt="Une salle de réunion vitrée avec sa table et son écran" width="880" height="600" loading="lazy"><figcaption><h3>Trois salles de réunion</h3><p>Vous passez la porte. À l'intérieur, tout le monde s'entend, où qu'il soit assis. Dehors, personne n'entend rien.</p></figcaption></figure>
+    <figure class="rise"><img src="{{BASE}}/client/img/scenes/terrasse.jpg" alt="La terrasse : un comptoir à café, des parasols et des arbres" width="880" height="600" loading="lazy"><figcaption><h3>La pause café</h3><p>Un comptoir, des parasols, des arbres. On y parle de tout et de rien. C'est souvent là que ça se débloque.</p></figcaption></figure>
   </div>
 </div></section>
 
@@ -104,7 +99,7 @@
     <figure class="rise wide"><img src="{{BASE}}/client/img/scenes/tableau.jpg" alt="Un mur de post-it rempli à plusieurs, avec une matrice forces, faiblesses, opportunités, menaces" width="1200" height="760" loading="lazy"><figcaption><h3>Des tableaux, autant que vous voulez</h3><p>Post-it, dessin, modèles prêts à remplir. On écrit à plusieurs, on vote avec des gommettes. Le tableau est aussi dans la salle : on voit de loin ce que le groupe d'à côté produit.</p></figcaption></figure>
     <figure class="rise wide"><img src="{{BASE}}/client/img/scenes/ecran.jpg" alt="Un écran partagé affiché sur l'écran de la salle, au-dessus de l'estrade" width="1200" height="760" loading="lazy"><figcaption><h3>Votre écran, dans la salle</h3><p>Vous partagez, il s'allume sur l'estrade ou au-dessus de votre table. Chacun le regarde de sa place, ou l'ouvre en grand d'un clic.</p></figcaption></figure>
     <div class="rise"><h3>De quoi animer</h3><p>Minuteur, vote, tirage au sort, sous-groupes, météo du groupe. Vous lancez, tout le monde suit.</p></div>
-    <div class="rise"><h3>Une salle à votre main</h3><p>Vous glissez les meubles, vous dessinez les espaces, vous réglez la portée de la voix.</p></div>
+    <div class="rise"><h3>Des meubles qui bougent</h3><p>Un cercle, des îlots, un fishbowl : vous glissez tables et chaises où il faut. Un clic, et tout reprend sa place d'origine.</p></div>
     <div class="rise"><h3>Un jeu pour se réveiller</h3><p>Gendarmes et voleurs, deux minutes, dans la salle. À sortir après le déjeuner.</p></div>
     <div class="rise"><h3>Une salle qui se souvient</h3><p>Revenez dans deux semaines avec le même lien. Les post-it, les meubles et les notes n'ont pas bougé.</p></div>
   </div>
@@ -115,16 +110,12 @@
   <div class="open">
     <form id="create" novalidate>
       <label class="field"><span>Nom de la salle</span><input name="name" type="text" maxlength="60" placeholder="L'atelier du lundi" autocomplete="off"></label>
-      <div class="two">
-        <label class="field"><span>Plan de départ</span><select name="environment"></select></label>
-        <label class="field"><span>Taille</span><select name="gridSize"><option value="16">Petite, pour une équipe</option><option value="20" selected>Moyenne, pour un atelier</option><option value="28">Grande, pour un séminaire</option><option value="40">Très grande, pour tout le monde</option></select></label>
-      </div>
       <label class="field"><span>Code de création</span><input name="code" type="text" placeholder="Celui qu'on vous a envoyé" autocomplete="off" autocapitalize="none" spellcheck="false"><small>Pas encore de code ? <a href="https://www.insuffle.com/contactez-nous/" target="_blank" rel="noopener">Écrivez-nous</a>, on vous en donne un.</small></label>
       <details><summary>Ajouter un mot de passe</summary><label class="field"><span class="sr">Mot de passe</span><input name="password" type="text" maxlength="60" placeholder="Demandé à l'entrée" autocomplete="off"></label></details>
       <p class="err" id="create-err" role="alert" hidden></p>
       <button class="btn primary big" type="submit">Ouvrir la salle</button>
     </form>
-    <figure><img id="plan-shot" src="{{BASE}}/client/img/plans/open-space.jpg" alt="" width="880" height="600"><figcaption id="plan-hint"></figcaption></figure>
+    <figure><img src="{{BASE}}/client/img/plans/commun.jpg" alt="Le lieu, tel qu'il s'ouvre" width="880" height="600" loading="lazy"><figcaption>Grande pièce, salles de réunion, terrasse : tout est en place à l'ouverture. Vous n'avez rien à régler.</figcaption></figure>
   </div>
   <div class="invited"><div><h3>On vous a invité ?</h3><p>Le lien suffit. Sinon, tapez le code à six caractères.</p></div>
     <form class="join" novalidate><label class="sr" for="code-low">Code ou lien d'invitation</label><input id="code-low" name="code" type="text" placeholder="Code ou lien" autocomplete="off" spellcheck="false"><button class="btn" type="submit">Rejoindre</button><p class="err" role="alert" hidden></p></form></div>

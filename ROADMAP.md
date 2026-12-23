@@ -5,7 +5,8 @@
 
 ## Version 3 : la salle en vraie 3D
 
-- Monde en 3D (Three.js) : caméra libre, ombres, matières, cinq ambiances, neuf plans.
+- Monde en 3D (Three.js) : caméra libre, ombres, matières, cinq ambiances.
+- Un lieu commun : grande pièce, trois salles de réunion, terrasse, reliées par des portes.
 - Voix de proximité refaite : cercles de parole, tables, salles vitrées, estrade, portée réglable.
 - Écran partagé affiché dans la salle, tableaux et post-it à plusieurs, notes de table.
 - Animation : groupes, minuteur, votes, tirage, annonce à toute la salle, jeu.

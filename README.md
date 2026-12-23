@@ -35,7 +35,7 @@ npm install
 npm start          # http://localhost:3000
 ```
 
-Ouvrez la page, choisissez un plan, entrez. En local, le code de création est `insuffle`.
+Ouvrez la page, donnez un nom à la salle, entrez. En local, le code de création est `insuffle`.
 Envoyez le lien de la salle : les invités donnent un prénom et arrivent.
 
 ## Ce qu'on y fait
@@ -50,7 +50,9 @@ Envoyez le lien de la salle : les invités donnent un prénom et arrivent.
 
 **Animer.** Minuteur, vote, tirage au sort, sous-groupes, rassemblement, météo du groupe, et une partie de gendarmes et voleurs en deux minutes.
 
-**Aménager.** Neuf plans (open space, bureau, conférence, coworking, world café, forum ouvert, cercle, fishbowl, 1-2-4-Tous), cinq ambiances, du mobilier à glisser et des espaces à dessiner.
+**Le lieu.** Toujours le même : une grande pièce de 26 mètres avec son estrade, trois salles de réunion vitrées où tout le monde s'entend sans que rien ne sorte, et une terrasse arborée pour la pause café. On passe de l'une à l'autre par les portes.
+
+**Aménager.** Du mobilier à glisser, des espaces à dessiner, cinq ambiances, et un bouton pour tout remettre comme au départ.
 
 **Revenir.** Même lien deux semaines plus tard : les meubles, les tableaux, les notes et les droits d'animation sont là.
 

@@ -12,12 +12,12 @@ run('Accueil', async (b) => {
   await b.until('un clic au sol : on y marche', p, (q) => { const { me } = INSUFFLE.demo; return Math.hypot(me.x - q.gx, me.y - q.gy) < 0.6 || [me.x, me.y]; }, at, 15000);
   await p.click('#skies [data-sky=nature]'); b.check('la lumière change', await p.getAttribute('#hero', 'data-sky') === 'nature');
 
-  await p.click('[data-plan=fishbowl]'); await b.until('choisir un format remplit le formulaire', p, () => document.querySelector('#create').elements.environment.value === 'fishbowl' && /fishbowl/.test(document.querySelector('#plan-shot').src));
+  b.check('un seul lieu : ni plan ni taille à choisir', await p.locator('#create select').count() === 0);
   const f = '#create '; await p.click(f + '[type=submit]'); b.check('sans nom : on le dit', await p.isVisible('#create-err'));
   await p.fill(f + '[name=name]', 'Atelier du lundi'); await p.fill(f + '[name=code]', 'pas-le-bon'); await p.click(f + '[type=submit]');
   await b.until('mauvais code : message clair, saisie gardée', p, () => !document.querySelector('#create-err').hidden && document.querySelector('#create').elements.name.value === 'Atelier du lundi');
   await p.fill(f + '[name=code]', 'insuffle'); await Promise.all([p.waitForURL(/\/r\//), p.click(f + '[type=submit]')]); b.check('bon code : la salle s\'ouvre', true);
-  await p.fill('.lobby input[type=text]', 'Alice'); await p.click('.lobby button[type=submit]'); await b.until('la personne qui crée anime, dans le bon plan', p, () => !!INSUFFLE.app && INSUFFLE.app.S.me.isAdmin && INSUFFLE.app.S.room.environment === 'fishbowl', null, 15000);
+  await p.fill('.lobby input[type=text]', 'Alice'); await p.click('.lobby button[type=submit]'); await b.until('la personne qui crée anime, dans le lieu commun', p, () => !!INSUFFLE.app && INSUFFLE.app.S.me.isAdmin && INSUFFLE.app.S.room.gridSize === 26 && INSUFFLE.app.S.room.annexes.map((q) => q.name).join() === 'Pause café,Salle Simone,Salle Piaf,Salle Coltrane', null, 15000);
   const link = p.url(), code = await p.evaluate(() => INSUFFLE.app.S.room.inviteCode || INSUFFLE.app.S.room.code || '');
 
   await p.goto(b.url + '/'); await b.until('la salle est retrouvée à l\'accueil', p, () => !document.querySelector('#rooms').hidden && /Atelier du lundi/.test(document.querySelector('#rooms-list').textContent));

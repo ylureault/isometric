@@ -12,17 +12,18 @@ const DEFS = Environments.furnitureTypes;
 const TURN = { chair: 45, pouf: 45, gardenChair: 45 };
 const WHY = { door: 'Devant une porte, le passage reste libre.', zone: 'Deux espaces ne peuvent pas se chevaucher.', room: 'Cette pièce est déjà un espace à elle seule.', busy: 'Il y a déjà quelque chose ici.' };
 let thumbs = null;
+const shot = (type) => el('img', { src: thumbs[type], alt: '', draggable: false });
 // Vignettes du catalogue : les vrais objets, photographiés une fois.
 async function photograph(put) {
-  if (thumbs) { put(); return; } thumbs = {};
+  if (thumbs) return; thumbs = {};
   const cv = el('canvas', { style: { position: 'fixed', left: '-999px', width: '132px', height: '100px' } }); document.body.append(cv);
   const w = new World(cv, { fixedRatio: true, snap: true, maxRatio: 2 }); w.setRoom({ environment: 'open-space', gridSize: 20, theme: { preset: 'jour' } }); w.room.group.visible = w.soil.under.visible = false; if (w.soil.beams) w.soil.beams.visible = false; w.renderer.shadowMap.enabled = false;
   for (const [type, d] of Object.entries(DEFS)) {
     if (d.hidden) continue; const it = { id: 'v', type, x: 8, y: 8, rotation: d.isBoard || d.isScreen || d.name === 'Comptoir à café' ? 25 : 0, width: d.isZone ? 4 : undefined, height: d.isZone ? 4 : undefined, linkedDoorId: 'x' };
-    w.setFurniture([]); w.setFurniture([it]); const f = Space.footprint(it), size = Math.max(f.w, f.h) * 0.72 + (d.tall || 0.3) * 0.62 + (d.isZone ? 0.9 : 0.5); w.look(f.cx, f.cy, (d.tall || 0.2) * 0.45, true); w.cam.tview = w.cam.view = size; w.zoneMeshes.forEach((m) => { m.visible = !!d.isZone; m.material.uniforms.lit.value = 1; }); w.activeZone = 'v'; w.render(0.05); w.render(0.05); thumbs[type] = cv.toDataURL('image/png');
-    if (d.cat === 'espaces' || d.cat === 'travail') put(); await new Promise((r) => setTimeout(r));
+    w.setFurniture([]); w.setFurniture([it]); const f = Space.footprint(it), size = Math.max(f.w, f.h) * 0.72 + (d.tall || 0.3) * 0.62 + (d.isZone ? 0.9 : 0.5); w.look(f.cx, f.cy, (d.tall || 0.2) * 0.45, true); w.cam.tview = w.cam.view = size; w.zoneMeshes.forEach((m) => { m.visible = !!d.isZone; m.material.uniforms.lit.value = 1; }); w.activeZone = 'v'; w.render(0.05); w.soil.pools.forEach((m) => { m.visible = false; }); w.render(0.05); thumbs[type] = cv.toDataURL('image/png');
+    put(type); await new Promise((r) => setTimeout(r));
   }
-  w.dispose(); if (w.renderer.forceContextLoss) w.renderer.forceContextLoss(); cv.remove(); put();
+  w.dispose(); if (w.renderer.forceContextLoss) w.renderer.forceContextLoss(); cv.remove();
 }
 
 export class Builder {
@@ -40,14 +41,14 @@ export class Builder {
   get on() { return game.mode === 'build'; }
   open() {
     if (this.on || !S.me.isAdmin) return; const w = game.world; this.back = { free: game.free, view: w.cam.tview, az: w.cam.taz, plan: w.cam.tplan };
-    game.mode = 'build'; game.keys.clear(); game.path = null; w.setHover(null); w.setGrid(true); game.free = true; this.bar.hidden = false; document.body.classList.add('building'); this.fill(); w.inset.tb = this.bar.offsetHeight + 24; w.fitRoom(); photograph(() => this.fill()); this.tell(); bus.emit('mode');
+    game.mode = 'build'; game.keys.clear(); game.path = null; w.setHover(null); w.setGrid(true); game.free = true; this.bar.hidden = false; document.body.classList.add('building'); this.fill(); w.inset.tb = this.bar.offsetHeight + 24; w.fitRoom(); photograph((type) => { const ph = this.cards.querySelector(`[data-type=${type}] .ph`); if (ph) ph.replaceWith(shot(type)); }); this.tell(); bus.emit('mode');
   }
   close() { // on retrouve exactement la vue d'avant
     if (!this.on) return; const w = game.world, b = this.back; this.place(null); this.select(null); w.setGrid(false); game.mode = 'play'; w.inset.tb = 0; if (!!w.cam.tplan !== !!b.plan) w.setPlan(!!b.plan); w.cam.tview = b.view; w.cam.taz = b.az; this.plan.classList.remove('on'); game.free = false; this.bar.hidden = true; document.body.classList.remove('building'); bus.emit('mode');
   }
   tell(t) { this.help.textContent = t || (this.placing ? 'Cliquez pour poser. R pour tourner, Échap pour arrêter.' : 'Glissez un objet dans la salle, ou cliquez dessus puis dans la salle. Cliquez un objet posé pour le modifier.'); }
   fill() {
-    fill(this.cards, Object.entries(DEFS).filter(([, d]) => d.cat === this.cat && !d.hidden).map(([type, d]) => el('button.card', { type: 'button', title: d.hint || d.name, class: this.placing && this.placing.type === type ? 'on' : '', onpointerdown: (e) => this.take(e, type) }, thumbs && thumbs[type] ? el('img', { src: thumbs[type], alt: '', draggable: false }) : el('span.ph'), el('strong', {}, d.name), d.hint ? el('small', {}, d.hint) : null)));
+    fill(this.cards, Object.entries(DEFS).filter(([, d]) => d.cat === this.cat && !d.hidden).map(([type, d]) => el('button.card', { type: 'button', data: { type }, title: d.hint || d.name, class: this.placing && this.placing.type === type ? 'on' : '', onpointerdown: (e) => this.take(e, type) }, thumbs && thumbs[type] ? shot(type) : el('span.ph'), el('strong', {}, d.name), d.hint ? el('small', {}, d.hint) : null)));
     this.undoB.disabled = !this.undoStack.length; this.redoB.disabled = !this.redoStack.length;
   }
 
