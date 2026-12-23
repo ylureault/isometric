@@ -422,7 +422,7 @@ npm run dev      # http://localhost:3000, redémarre à chaque changement du ser
 2. Dessinez-le dans `client/app/world/furniture.js`.
 3. Il apparaît dans le catalogue, avec sa vignette. Le serveur l'accepte aussitôt.
 
-**Ajouter un plan** : une entrée dans `presets` ou `facilitationPresets` du même fichier, puis son nom dans `ENVIRONMENTS` de `shared/constants.js`. Lancez `node scripts/apercus.js` pour son image. Un plan doit tenir de 10 à 100 mètres : les tests le vérifient.
+**Ajouter un plan** : une entrée dans `presets` ou `facilitationPresets` du même fichier, puis son nom dans `ENVIRONMENTS` de `shared/constants.js`. Lancez `node scripts/apercus.js` pour son image. Les tests vérifient chaque plan de 10 à 40 mètres : rien d'encastré, tout est atteignable.
 
 **Ajouter un événement** : la règle dans `room-manager.js`, l'écoute dans `realtime.js`, la réception dans `net.js`. Vérifiez le droit côté serveur, toujours.
 
