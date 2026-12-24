@@ -576,6 +576,16 @@
     return Object.assign({}, s, { points: s.points.map((p) => ({ x: r(p.x + dx), y: r(p.y + dy) })) });
   }
 
+  // De quel côté vient une voix : -1 tout à gauche, 1 tout à droite, comme on
+  // voit la salle à l'écran. `right` est la droite de l'écran, au sol. Jamais
+  // tout d'un seul côté, et une annonce faite à toute la salle vient de partout.
+  function pan(me, other, right, why) {
+    if (why === 'annonce') return 0;
+    const dx = other.x - me.x, dy = other.y - me.y, d = Math.hypot(dx, dy);
+    if (d < 0.05) return 0;
+    return Math.max(-0.8, Math.min(0.8, (dx * right.dx + dy * right.dy) / d * Math.min(1, d / 0.9) * (why === 'stage' ? 0.5 : 0.8)));
+  }
+
   // Plusieurs éléments d'un tableau d'un coup. Post-it et images passent devant
   // les autres, dans leur ordre. Rend ceux qui ont vraiment bougé.
   function shiftMany(board, refs, dx, dy) {
@@ -648,5 +658,5 @@
     return all.filter((f) => out.includes(f));
   }
 
-  return { shiftItem, shiftMany, camps, camp, annexBox, annexSpot, annexLayout, wings, place, freeDoors, relocate, doorLanes, blocksDoor, keepIn, homeOf, boundsOf, sealed, ANNEX_SIZES, MAX_ANNEXES, GAP, layout, BODY, WALL, DOORWAY, STAGE_H, TABLE_BUBBLE, build, hearing, clusters, footprint, doorSide, doorPoint, roomWalls, solids, seatsOf, overlapsZone };
+  return { pan, shiftItem, shiftMany, camps, camp, annexBox, annexSpot, annexLayout, wings, place, freeDoors, relocate, doorLanes, blocksDoor, keepIn, homeOf, boundsOf, sealed, ANNEX_SIZES, MAX_ANNEXES, GAP, layout, BODY, WALL, DOORWAY, STAGE_H, TABLE_BUBBLE, build, hearing, clusters, footprint, doorSide, doorPoint, roomWalls, solids, seatsOf, overlapsZone };
 });

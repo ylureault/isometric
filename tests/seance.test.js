@@ -137,6 +137,12 @@ describe('Règles de la séance', () => {
     expect(JSON.stringify(r)).not.toMatch(/client-/);
   });
 
+  test('une voix vient du côté où l\'on voit la personne', () => {
+    const right = { dx: 1, dy: 0 }, me = { x: 10, y: 10 }, at = (x, y, why) => Space.pan(me, { x, y }, right, why);
+    expect(at(8, 10)).toBeCloseTo(-0.8); expect(at(12, 10)).toBeCloseTo(0.8); expect(at(10, 13)).toBeCloseTo(0); expect(at(10, 10)).toBe(0);
+    expect(at(9.8, 10)).toBeGreaterThan(-0.2); expect(at(15, 10, 'annonce')).toBe(0); expect(at(15, 10, 'stage')).toBeCloseTo(0.5);
+  });
+
   describe('tableaux', () => {
     test('décaler plusieurs éléments garde leurs votes et leurs formes', () => {
       rm.putBoardItem('r1', 'wb', 'postits', { id: 'p1', x: 10, y: 10, text: 'A' }, 'Alice'); rm.voteBoardPostit('r1', 'wb', 'p1', 'moi', 1);

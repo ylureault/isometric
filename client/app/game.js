@@ -348,7 +348,7 @@ function hear(now) {
   const R = S.room.audioRadius, all = everyone().filter((p) => !p.away);
   for (const p of all) { p.zone = s.zoneAt(p.x, p.y); p.stage = s.stageAt(p.x, p.y); }
   const groups = Space.clusters(all, R), mine = groups.get(m.id), small = S.people.size <= 12, wanted = new Map();
-  const talk = [], listeners = [], hearing = [];
+  const talk = [], listeners = [], hearing = [], right = game.world.heading(1, 0);
   for (const p of S.people.values()) {
     if (p.away) { p.hears = p.heard = null; wanted.set(p.id, { connect: true, volume: 0 }); continue; }
     const same = mine !== undefined && groups.get(p.id) === mine;
@@ -360,6 +360,7 @@ function hear(now) {
       connect: small || about || !!p.heard || !!p.hears || !!sees(m, p) || !!(share && sees(p, m)),
       mic: !!p.hears || about, cam: sameRoom && (!!p.hears || d < R * 1.35 + 5), screen: !!(share && sees(p, m)),
       volume: p.heard && !(m.muteAll) ? p.heard.volume * S.settings.voice * (p.vol === undefined ? 1 : p.vol) : 0,
+      pan: p.heard ? Space.pan(m, p, right, p.heard.why) : 0,
       screenVolume: sameRoom && sees(m, p) ? S.settings.voice : 0, // l'image se voit de partout, le son reste dans la pièce
     });
     if (p.hears) listeners.push(p.id); if (p.heard) hearing.push(p.id);

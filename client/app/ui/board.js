@@ -187,11 +187,11 @@ export class Board {
         for (const n of pages) jobs.push(['page ' + n, () => sendPage(doc, n), 620]);
       }
       if (jobs.length > room) toast('Il reste ' + plural(room, 'place') + ' sur ce tableau : la suite n\'est pas collée.', { time: 6000 }); jobs.length = Math.min(jobs.length, room);
-      const cols = Math.min(4, Math.ceil(Math.sqrt(jobs.length))); let x = 0, y = 0, low = 0, n = 0, left = 0, top = 0;
+      const full = !at && jobs.length > 1 && bounds(this.data), cols = Math.min(4, Math.ceil(Math.sqrt(jobs.length))); let x = 0, y = 0, low = 0, n = 0, left = 0, top = 0;
       for (const [name, run, wide] of jobs) {
         n++; tell(jobs.length > 1 ? 'Envoi, ' + n + ' sur ' + jobs.length + '…' : 'Envoi de l\'image…'); let r; try { r = await run(); } catch (e) { errors++; if (errors < 4) toast(e.said ? e.message : 'Impossible de coller ' + name + '.', { kind: 'bad', time: 6000 }); continue; }
         if (id !== this.id) { toast('Envoi arrêté : le tableau a été fermé.'); return; }
-        const k = Math.min(1, wide / r.w, (wide === 480 ? 480 : 900) / r.h), w = Math.max(60, r.w * k), h = Math.max(40, r.h * k); if (!done.length) { left = c.x - (jobs.length > 1 ? cols * (wide + 28) - 28 : w) / 2; top = c.y - h / 2; } else if (done.length % cols === 0) { x = 0; y = low + 28; }
+        const k = Math.min(1, wide / r.w, (wide === 480 ? 480 : 900) / r.h), w = Math.max(60, r.w * k), h = Math.max(40, r.h * k); if (!done.length) { left = c.x - (jobs.length > 1 ? cols * (wide + 28) - 28 : w) / 2; top = c.y - h / 2; if (full) { left = full.x + full.w + 60; top = full.y; } } else if (done.length % cols === 0) { x = 0; y = low + 28; }
         const it = { kind: 'images', item: { id: uid('b'), file: r.file, x: r1(left + x), y: r1(top + y), w: r1(w), h: r1(h), pseudo: S.me.pseudo } }; x += w + 28; low = Math.max(low, y + h); if (!(await this.putMany([it], null, true))) break; done.push(it);
       }
     } finally { tell(''); }
