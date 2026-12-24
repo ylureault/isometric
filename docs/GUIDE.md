@@ -25,6 +25,7 @@ La partie technique est dans [TECHNIQUE.md](TECHNIQUE.md).
 16. [Raccourcis clavier](#16-raccourcis-clavier)
 17. [Quand ça coince](#17-quand-ça-coince)
 18. [Limites](#18-limites)
+19. [Montrer une salle animée sur un autre site](#19-montrer-une-salle-animée-sur-un-autre-site)
 
 ---
 
@@ -49,7 +50,7 @@ Sur la page d'accueil, bloc « Ouvrez la porte » :
 | **Code de création** | Il évite que n'importe qui ouvre des salles sur votre site. Il est choisi par la personne qui gère le serveur. |
 | **Mot de passe** | Facultatif. Il est demandé à chaque invité. |
 
-> **Important.** Le droit d'animer est gardé par **le navigateur qui a créé la salle**. Depuis un autre ordinateur, ou après avoir effacé les données du navigateur, vous entrez comme simple participant. Avant une séance, confiez l'animation à une deuxième personne : c'est votre roue de secours.
+> **Important.** Le droit d'animer est gardé par **le navigateur qui a créé la salle**. Pour animer depuis un autre ordinateur, prenez votre **lien d'animation** : onglet **La salle**, « Voir le lien ». Envoyez-le-vous dès la création. Il marche même si la salle est verrouillée, protégée ou fermée. Ne le donnez pas aux participants. S'il a circulé, « Changer le lien » coupe l'ancien.
 
 La page d'accueil garde aussi vos dernières salles, dans « Vos salles ».
 
@@ -136,6 +137,8 @@ C'est le cœur de la salle. Les règles s'appliquent **dans cet ordre**. La prem
 
 **Savoir qui m'écoute** : le bandeau en haut de l'écran le dit en permanence. « Vous parlez avec Léa », « Sur l'estrade : toute la grande pièce vous entend », « Salle Piaf : avec Léa, personne d'autre n'entend »… Cliquez dessus pour voir la liste des personnes qui vous entendent, et de celles que vous entendez sans qu'elles vous entendent.
 
+**Les voix viennent d'un côté.** La personne à gauche à l'écran s'entend à gauche. Avec un casque, on suit deux conversations sans effort. Réglages, Son, « Voix dans l'espace » permet de le couper. Sur téléphone et dans certains navigateurs, c'est coupé au départ, pour éviter l'écho.
+
 **La portée** se règle dans l'onglet **La salle** :
 
 | Réglage | Portée | Pour quoi |
@@ -161,7 +164,7 @@ Un curseur permet toute valeur entre 0,5 et 15 mètres.
 **Les réglages** (menu Plus, puis Réglages) :
 
 - **Micro et caméra** : choix de l'appareil, niveau du micro, effet miroir, votre propre image.
-- **Son** : sortie audio, volume des voix, volume des petits sons, souffle d'ambiance.
+- **Son** : sortie audio, volume des voix, voix dans l'espace, volume des petits sons, souffle d'ambiance.
 - **Image** : Automatique, Belle ou Légère. Si l'ordinateur chauffe ou saccade, prenez Légère.
 - **Votre prénom et votre personnage**, sans sortir de la salle.
 
@@ -192,7 +195,8 @@ Tableau blanc, mur de post-it et paperboard sont le même outil. Seul l'objet ch
 
 | Outil | Touche | |
 | --- | --- | --- |
-| Sélection | `V` | Déplacer, modifier, supprimer |
+| Choisir | `V` | Déplacer, modifier, supprimer. Tirez un cadre pour en prendre plusieurs. |
+| Main | `H` | Se déplacer dans le tableau |
 | Post-it | `N` | Un clic pose un post-it. `Entrée` valide, `Maj`+`Entrée` va à la ligne. |
 | Crayon | `P` | Trois épaisseurs |
 | Texte | `T` | |
@@ -202,6 +206,10 @@ Tableau blanc, mur de post-it et paperboard sont le même outil. Seul l'objet ch
 | Gomme | `E` | Efface les traits |
 
 Molette pour zoomer, `Espace` enfoncée pour se déplacer dans le tableau, `Ctrl`+`Z` pour annuler vos propres actions.
+
+**Déplacer plusieurs éléments.** Tirez un cadre autour, ou `Maj` + clic pour en ajouter un. `Ctrl`+`A` prend tout. Ensuite on glisse le paquet, on le recolore, on le duplique (`Ctrl`+`D`) ou on le supprime. « Ranger » aligne les post-it en grille. Les flèches du clavier déplacent finement.
+
+**Coller une image ou un document.** `Ctrl`+`V`, un fichier déposé sur le tableau, ou le bouton image. Un PDF arrive page par page. S'il est long, on vous demande lesquelles. Un fichier Word ou PowerPoint s'enregistre d'abord en PDF. **« Fixer au fond »** cloue une image : on colle des post-it dessus sans la bouger. Un clic pour la libérer.
 
 **Voter sur les idées.** Sélectionnez un post-it, puis « +1 ». Chacun a **trois votes par tableau**. On peut en mettre plusieurs sur le même post-it, et les reprendre.
 
@@ -219,7 +227,7 @@ La **table de travail** est un poste complet : un groupe s'y entend, elle a son 
 
 Cliquez sur la table pour ouvrir les **notes**. C'est un texte partagé, enregistré pendant que vous écrivez. Prévoyez **une personne qui écrit à la fois** : si deux personnes tapent au même instant, la dernière frappe l'emporte.
 
-Donnez un nom à chaque table (« Groupe A », « Budget »…). On le retrouve dans le récapitulatif.
+Donnez un nom à chaque table (« Groupe A », « Budget »…). On le retrouve dans le compte rendu.
 
 ## 10. Messages, réactions, statuts
 
@@ -235,7 +243,7 @@ Donnez un nom à chaque table (« Groupe A », « Budget »…). On le retrouve 
 
 ## 11. Animer
 
-Le bouton **Animer** apparaît pour les personnes qui animent.
+Le bouton **Animer** apparaît pour les personnes qui animent. Trois onglets : **Animer** pour agir tout de suite, **Séance** pour tenir le fil, **La salle** pour les réglages.
 
 ### La parole
 
@@ -243,8 +251,17 @@ Le bouton **Animer** apparaît pour les personnes qui animent.
 | --- | --- |
 | **Parler à tous** | Tout le monde vous entend, où que vous soyez, terrasse et salles de réunion comprises. Recliquez pour arrêter. |
 | **Rassembler** | Tout le monde arrive autour de vous. |
-| **Répartir** | De 2 à 10 groupes au hasard, avec ou sans vous. Les salles de réunion se remplissent d'abord, puis les espaces de la grande pièce. Chacun y est emmené. S'il n'y a pas assez d'espaces, des cercles se forment assez loin les uns des autres. |
+| **Répartir** | Des groupes au hasard ou composés à la main. Voir juste dessous. |
 | **Tirer au sort** | Un projecteur se pose sur quelqu'un. Les absents ne sont pas tirés. |
+
+### Les groupes
+
+« Répartir » propose une composition au hasard, de 2 à 10 groupes. **Vous ajustez** : glissez un prénom d'un groupe à l'autre, ou touchez-le puis touchez un groupe. Vous êtes hors des groupes au départ. Les personnes laissées hors des groupes ne bougent pas.
+
+- **Le lieu** de chaque groupe est écrit au-dessus de lui : les salles de réunion d'abord, puis les espaces de la grande pièce, puis des cercles assez loin les uns des autres.
+- **Le temps et la consigne**, si vous en donnez, partent avec les groupes.
+- **Une minute avant la fin**, tout le monde est prévenu. À la fin, un bouton vous propose de rassembler.
+- **« Garder cette composition »** la retient sous un nom. Vous la reprenez d'un clic, même deux semaines après. La dernière répartition est gardée toute seule.
 
 ### Le temps
 
@@ -260,15 +277,28 @@ Pour une autre durée, écrivez `/timer 7` dans les messages.
 
 Les votes sont anonymes, avec un seul choix. On voit les résultats après avoir voté.
 
-> **Les résultats d'un vote ne sont pas gardés dans la salle.** Ils restent à l'écran de ceux qui étaient là. Téléchargez le récapitulatif avant de fermer la page.
+- **Débat mouvant** : une affirmation, et la grande pièce se partage en camps peints au sol. D'accord d'un côté, pas d'accord de l'autre, un milieu si vous voulez. **On répond en marchant.** Le compte suit en direct, et chacun peut changer d'avis en route. « Terminer » compte et garde le résultat.
+
+Les résultats des votes et des débats sont **gardés** dans l'onglet **Séance**.
 
 ### L'énergie
 
 Applaudir, Confettis, Gong. Et **Gendarmes et voleurs** : deux minutes de course dans la salle, à partir de trois joueurs. Un tiers de gendarmes, tirés au sort. Les voleurs ont trois secondes d'avance. On attrape en touchant. Un voleur libre délivre les autres en touchant la prison, dans le coin de la salle.
 
-### Garder une trace
+### Tenir la séance
 
-**Télécharger le récapitulatif** donne un fichier texte : les présents, les votes auxquels vous avez assisté, les tableaux avec leurs post-it triés par nombre de votes, les notes de table et les messages. Les dessins n'y sont pas. Pour eux, téléchargez chaque tableau en image.
+Dans l'onglet **Séance** :
+
+- **Le déroulé.** Vos étapes, avec leur durée et leur consigne. Vous préparez avant, ou vous partez d'un modèle : atelier d'idées, rétrospective, prise de décision, point d'équipe. En séance, vous les lancez une par une. La consigne s'affiche chez tout le monde et le minuteur démarre. Quand le temps est écoulé, on vous propose l'étape suivante, sans jamais y passer à votre place. Les participants voient l'étape en cours, pas la suite.
+- **La consigne.** Une phrase affichée chez tout le monde, même devant un tableau, jusqu'à ce que vous la retiriez. Chacun peut la réduire. Qui arrive en retard la voit aussi.
+- **Les décisions.** Notez-les au fil de l'eau. Tout le monde les voit passer.
+- **Les résultats.** Tous les votes et les débats terminés. On peut copier un résultat, ou l'effacer.
+
+### Faire le compte rendu
+
+Onglet **Séance**, « Faire le compte rendu ». Un fichier **PDF** ou **Word**, propre, prêt à envoyer : les présents, les décisions, le déroulé réel, les votes, chaque tableau en image avec ses post-it triés par nombre de votes, les notes de table. Vous choisissez ce que vous y mettez, messages compris. Si la salle a déjà servi, vous choisissez aussi entre aujourd'hui et depuis le début.
+
+Le fichier se fabrique dans votre navigateur. Rien ne part ailleurs.
 
 ### S'occuper d'une personne
 
@@ -287,13 +317,14 @@ Dans la liste Personnes, « Couper tous les micros » fait le silence d'un coup.
 
 ### Un déroulé type
 
-1. **Avant** : nommez les tables, posez une question en haut de chaque tableau. Confiez l'animation à une deuxième personne.
+1. **Avant** : préparez le déroulé, nommez les tables, posez une question en haut de chaque tableau. Gardez votre lien d'animation sous la main.
 2. **Accueil** : laissez les gens marcher et se croiser. C'est leur prise en main.
 3. **Lancer** : « Rassembler », puis montez sur l'estrade ou cliquez sur « Parler à tous ».
-4. **En groupes** : « Répartir », minuteur, puis passez de salle en salle. Dès la porte franchie, vous entendez le groupe.
+4. **En groupes** : « Répartir » avec un temps et une consigne, puis passez de salle en salle. Dès la porte franchie, vous entendez le groupe.
 5. **Mise en commun** : « Rassembler » autour d'un tableau. Trois votes chacun sur les post-it.
-6. **La pause** : tout le monde sur la terrasse. Mettez le minuteur, « Rassembler » à la fin.
-7. **Clore** : ROTI, puis récapitulatif et images des tableaux.
+6. **Décider** : un débat mouvant pour voir où en est le groupe, puis notez la décision.
+7. **La pause** : tout le monde sur la terrasse. Mettez le minuteur, « Rassembler » à la fin.
+8. **Clore** : ROTI, puis « Faire le compte rendu ».
 
 ## 12. Aménager
 
@@ -344,6 +375,7 @@ Onglet **La salle**, pour les personnes qui animent :
 - **Verrouiller l'entrée** : plus personne de nouveau n'entre. Les personnes qui animent, et celles qui sont sorties depuis moins de cinq minutes, peuvent revenir.
 - **Mot de passe** : en mettre un, le changer, le retirer. Les personnes déjà là restent.
 - **Lumière** : Jour, Nuit, Corporate, Nature, Festif.
+- **Lien d'animation** : voir le chapitre 2. Réservé à la personne qui a créé la salle.
 - **Remettre l'espace d'origine**, voir le chapitre 12.
 - **Exporter la configuration** : un fichier avec le mobilier et les réglages. C'est une copie de sûreté : on ne peut pas encore le réimporter depuis l'interface.
 - **Fermer la salle** : tout le monde sort. Le contenu est gardé. Seule la personne qui l'a créée peut la fermer et la rouvrir.
@@ -359,7 +391,8 @@ Il y a trois rôles. La **personne qui a créé** la salle, celles à qui elle *
 | Partager son écran autour de soi | ✓ | ✓ | ✓ |
 | Partager son écran à toute la salle | sur l'estrade | ✓ | ✓ |
 | Parler à tous, rassembler, répartir, tirer au sort | | ✓ | ✓ |
-| Minuteur, votes, effets, jeu | | ✓ | ✓ |
+| Minuteur, votes, débat, effets, jeu | | ✓ | ✓ |
+| Déroulé, consigne, décisions, compte rendu | | ✓ | ✓ |
 | Couper un micro, faire venir, retirer quelqu'un | | ✓ | ✓ |
 | Aménager, remettre l'espace d'origine, changer la lumière | | ✓ | ✓ |
 | Tout effacer sur un tableau | | ✓ | ✓ |
@@ -367,6 +400,7 @@ Il y a trois rôles. La **personne qui a créé** la salle, celles à qui elle *
 | Confier l'animation | | ✓ | ✓ |
 | Retirer l'animation à quelqu'un | | | ✓ |
 | Fermer et rouvrir la salle | | | ✓ |
+| Voir et changer le lien d'animation | | | ✓ |
 
 La personne qui a créé la salle ne peut être ni coupée ni retirée par les autres.
 
@@ -375,8 +409,10 @@ La personne qui a créé la salle ne peut être ni coupée ni retirée par les a
 | Reste, même des semaines après | Disparaît |
 | --- | --- |
 | Les meubles, les noms des espaces | La voix, la caméra, l'écran partagé : rien n'est enregistré |
-| Les tableaux, les post-it et leurs points | **Les résultats des votes** |
+| Les tableaux, les post-it, leurs points, les images | Un vote en cours, si le serveur redémarre |
 | Les notes de table | Les minuteurs |
+| Le déroulé, les décisions, **les résultats des votes et des débats** | |
+| Les groupes gardés, la consigne affichée | |
 | Les 200 derniers messages à toute la salle | Les messages « autour de moi » |
 | La portée, la lumière, le verrou, le mot de passe | Les mains levées |
 | Qui anime, la place et le statut de chacun | |
@@ -427,7 +463,7 @@ Cliquez sur le cadenas à gauche de l'adresse, autorisez le micro, rechargez. Su
 Vous êtes entré depuis un autre onglet. Une même personne n'est dans la salle qu'une fois. « Reprendre ici » vous ramène dans cet onglet.
 
 **J'ai perdu l'animation.**
-Vous êtes sur un autre navigateur que celui de la création. Revenez sur le premier, ou demandez à une personne qui anime de vous la confier.
+Vous êtes sur un autre navigateur que celui de la création. Ouvrez votre lien d'animation, revenez sur le premier navigateur, ou demandez à une personne qui anime de vous la confier.
 
 **La connexion a coupé.**
 Votre personnage reste en place 45 secondes, puis il sort. Quand le réseau revient, vous retrouvez votre place, sans rien faire.
@@ -436,6 +472,31 @@ Votre personnage reste en place 45 secondes, puis il sort. Quand le réseau revi
 
 - **50 personnes** par salle.
 - La voix et la vidéo passent directement d'un ordinateur à l'autre. À partir d'une **dizaine de personnes qui s'écoutent au même endroit** avec la caméra, les petites connexions peinent.
-- 600 meubles, 80 tableaux, 300 post-it par tableau, 10 000 caractères par page de notes.
+- 600 meubles, 80 tableaux, 300 post-it et 80 images par tableau, 10 000 caractères par page de notes.
 - Un navigateur récent avec WebGL 2 : Chrome, Edge, Firefox ou Safari.
 - Sur téléphone, on marche, on parle et on écrit. Pour partager un écran ou aménager, prenez un ordinateur.
+
+## 19. Montrer une salle animée sur un autre site
+
+Une adresse suffit pour afficher une salle vivante, dans le même rendu 3D : des personnes marchent, écrivent au tableau, prennent un café. Personne ne peut entrer ni toucher à quoi que ce soit. C'est une image qui bouge.
+
+Le plus simple : ouvrez **`/scene/composer`** sur votre site. Vous réglez, vous voyez, vous copiez le code, vous le collez dans votre page.
+
+```html
+<iframe src="https://meet.insuffle.com/scene?personnes=15" title="Une salle animée"
+  loading="lazy" style="width:100%;aspect-ratio:16/9;border:0"></iframe>
+```
+
+Tout se règle dans l'adresse. Quelques exemples :
+
+| Vous voulez | Vous ajoutez |
+| --- | --- |
+| Quinze personnes qui collaborent | `?personnes=15&activite=collaborer` |
+| Une conférence, avec vos textes à l'écran | `?lieu=conference&personnes=24&activite=presenter&ecran=Bienvenue\|Le+cap` |
+| La pause sur la terrasse, au soleil couchant | `?personnes=14&activite=pause&lumiere=festif` |
+| Un dosage précis | `?activite=collaborer:10,pause:5` |
+| Votre page visible derrière | `?fond=transparent&terrasse=non&salles=0` |
+
+La même adresse donne toujours la même scène. Changez `graine` pour voir d'autres personnes. La liste complète des réglages est sur la page `/scene/composer`.
+
+La scène se met en pause quand elle sort de l'écran. Si l'appareil demande moins d'animations, elle reste immobile. Sans 3D, une image prend sa place.

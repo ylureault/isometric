@@ -11,7 +11,7 @@ Réunions, ateliers et séminaires à distance. Sans compte, sans installation.
 
 <img src="client/img/apercu.jpg" alt="La salle en 3D d'Insuffle Espace" width="820">
 
-[Guide d'usage](docs/GUIDE.md) · [Fonctionnement technique](docs/TECHNIQUE.md)
+[Guide d'usage](docs/GUIDE.md) · [Fonctionnement technique](docs/TECHNIQUE.md) · [Une scène sur votre site](#une-scène-animée-sur-votre-site)
 
 [Démarrer](#démarrer) · [Ce qu'on y fait](#ce-quon-y-fait) · [Architecture](#architecture) · [Mettre en ligne](#mettre-en-ligne) · [Contribuer](CONTRIBUTING.md)
 
@@ -40,21 +40,34 @@ Envoyez le lien de la salle : les invités donnent un prénom et arrivent.
 
 ## Ce qu'on y fait
 
-**Se parler.** La voix suit la distance. On s'approche, la conversation s'ouvre et un cercle au sol montre qui entend. Autour d'une table, on s'entend d'un bout à l'autre. Dans une salle vitrée, rien ne sort. Sur l'estrade, toute la salle écoute. La portée se règle.
+**Se parler.** La voix suit la distance. On s'approche, la conversation s'ouvre et un cercle au sol montre qui entend. Autour d'une table, on s'entend d'un bout à l'autre. Dans une salle vitrée, rien ne sort. Sur l'estrade, toute la salle écoute. La portée se règle, et chaque voix vient du côté où se tient la personne.
 
 **Bouger.** On clique au sol, on marche au clavier, on s'assoit, on suit quelqu'un. La caméra tourne, zoome et passe en vue de dessus.
 
-**Produire.** Des tableaux et des murs de post-it autant qu'on veut, avec modèles, votes et export en image. Des notes par table. Tout est écrit à plusieurs et tout reste.
+**Produire.** Des tableaux et des murs de post-it autant qu'on veut, avec images et PDF collés dessus, modèles, votes et export en image. Des notes par table. Tout est écrit à plusieurs et tout reste.
 
 **Montrer.** L'écran partagé s'allume sur l'écran de l'estrade ou au-dessus de la table. Un clic le met en grand.
 
-**Animer.** Minuteur, vote, tirage au sort, sous-groupes, rassemblement, météo du groupe, et une partie de gendarmes et voleurs en deux minutes.
+**Animer.** Un déroulé préparé qu'on lance étape par étape, une consigne affichée à tous, des groupes composés à la main ou au hasard, un débat où l'on répond en marchant, votes, minuteur, tirage au sort, et une partie de gendarmes et voleurs en deux minutes.
+
+**Garder une trace.** Un compte rendu en PDF ou en Word : décisions, votes, tableaux en image, notes. Il se fabrique dans le navigateur.
 
 **Le lieu.** Toujours le même : une grande pièce de 26 mètres avec son estrade, trois salles de réunion vitrées où tout le monde s'entend sans que rien ne sorte, et une terrasse arborée pour la pause café. On passe de l'une à l'autre par les portes.
 
 **Aménager.** Du mobilier à glisser, des espaces à dessiner, cinq ambiances, et un bouton pour tout remettre comme au départ.
 
-**Revenir.** Même lien deux semaines plus tard : les meubles, les tableaux, les notes et les droits d'animation sont là.
+**Revenir.** Même lien deux semaines plus tard : les meubles, les tableaux, les notes, les votes et les droits d'animation sont là. Un lien d'animation permet de reprendre la main depuis un autre ordinateur.
+
+## Une scène animée sur votre site
+
+Une adresse, et une salle vivante s'affiche dans n'importe quelle page. Sans clé, en lecture seule, rien n'est enregistré.
+
+```html
+<iframe src="https://votre-site/scene?personnes=15&amp;activite=collaborer" title="Une salle animée"
+  loading="lazy" style="width:100%;aspect-ratio:16/9;border:0"></iframe>
+```
+
+Le lieu, les personnes, ce qu'elles font, la lumière, la caméra : tout se règle dans l'adresse. La page `/scene/composer` montre le résultat et donne le code à copier. `/api/scene` rend la même scène en JSON. Détails dans la [doc technique](docs/TECHNIQUE.md#19-lapi-de-scènes).
 
 ### Raccourcis
 
@@ -80,17 +93,23 @@ server/
   pages.js         gabarits HTML, adresses versionnées (/v/<empreinte>/…), aperçus de partage
   realtime.js      tous les événements temps réel, droits et limites de débit
   room-manager.js  les salles : règles, contenus, nettoyage
+  seance.js        déroulé, consigne, décisions, votes gardés, groupes, débat
+  images.js        images collées sur les tableaux
+  scenes.js        l'API de scènes
   persistence.js   sauvegarde sur disque (data/rooms)
   dashboard.js     page de suivi pour l'exploitant
   ice.js           serveurs STUN et TURN
 shared/            règles communes au serveur et au navigateur
   space.js         qui entend qui, collisions, chemins, plans de salle
+  scene.js         réglages et composition d'une scène
   constants.js     limites et valeurs par défaut
 client/
-  index.html, room.html
+  index.html, room.html, scene.html, composer.html
   app/             l'application
     world/         la 3D : salle, meubles, personnages, lumière, matières
     ui/            l'interface : barre, panneaux, tableaux, aménagement
+    export/        compte rendu PDF et Word
+    scene/         scène à intégrer et page composer
     rtc.js         voix, caméra, écran
     demo.js        la salle jouable de la page d'accueil
 scripts/apercus.js refait les images du site avec le moteur de la salle
@@ -147,6 +166,6 @@ npm run test:e2e -- voix ecran        # seulement ceux-là
 
 ## Licence
 
-MIT, voir [LICENSE](LICENSE). Three.js est sous licence MIT. Les polices Inter et Poppins sont sous [SIL Open Font License](https://openfontlicense.org).
+MIT, voir [LICENSE](LICENSE). Three.js est sous licence MIT, pdf.js sous licence Apache 2.0. Les polices Inter et Poppins sont sous [SIL Open Font License](https://openfontlicense.org).
 
 © 2026 Yoan Lureault / [Insuffle](https://www.insuffle.com)

@@ -13,12 +13,20 @@
 - Aménagement à la souris, annulation, portails, espaces dessinés.
 - Page d'accueil avec une salle jouable.
 
+## Version 3.2 : tenir une séance de bout en bout
+
+- Lien d'animation, votes et débats gardés, décisions notées.
+- Déroulé préparé, consigne affichée, groupes composés à la main, débat mouvant.
+- Images et PDF sur les tableaux, plusieurs éléments à la fois.
+- Voix placées à gauche ou à droite.
+- Compte rendu en PDF ou en Word.
+- API de scènes : une salle animée sur n'importe quel site, par simple adresse.
+
 ## Ensuite
 
 1. **Relais audio et vidéo (SFU).** Aujourd'hui, tout passe directement entre les navigateurs. Au-delà d'une dizaine de personnes qui s'écoutent au même endroit, un relais comme LiveKit soulagerait les connexions.
 2. **Relais TURN en production** pour les réseaux d'entreprise fermés. Le serveur sait déjà le déclarer (`TURN_URLS`, `TURN_SECRET`).
-3. **Compte rendu d'atelier** : exporter en un document les tableaux, les notes et les votes.
-4. **Modèles de salle** : enregistrer son aménagement et le réutiliser.
+3. **Modèles de salle** : enregistrer son aménagement et le réutiliser.
 
 ## Règles de travail
 

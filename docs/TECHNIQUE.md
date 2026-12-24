@@ -23,6 +23,7 @@ L'usage est décrit dans [GUIDE.md](GUIDE.md).
 16. [Tester](#16-tester)
 17. [Modifier](#17-modifier)
 18. [Limites connues](#18-limites-connues)
+19. [L'API de scènes](#19-lapi-de-scènes)
 
 ---
 
@@ -56,14 +57,19 @@ server/
   pages.js          pages HTML, adresses versionnées, aperçus de lien
   realtime.js       événements Socket.io : droits, limites de débit, diffusion
   room-manager.js   état des salles et règles métier. Aucun réseau ici.
+  seance.js         déroulé, consigne, décisions, votes gardés, groupes, débat, lien d'animation
+  images.js         images collées sur les tableaux : réception, rangement, ménage
+  scenes.js         l'API de scènes : /scene, /api/scene, /scene/composer
   persistence.js    lecture et écriture des salles sur le disque
   dashboard.js      page de suivi /insuffle-read
   ice.js            serveurs STUN et TURN donnés aux navigateurs
 shared/
   constants.js      limites et valeurs par défaut
-  space.js          audition, collisions, chemins, groupes, emprise des meubles
+  space.js          audition, collisions, chemins, groupes, emprise des meubles, camps du débat
+  scene.js          réglages d'une scène, et qui se place où
 client/
   index.html        accueil            room.html   salle
+  scene.html        scène à intégrer   composer.html  réglage d'une scène
   js/environments.js   catalogue du mobilier et plans (lu aussi par le serveur)
   app/
     landing.js      page d'accueil     demo.js     salle jouable de l'accueil
@@ -74,9 +80,12 @@ client/
     rtc.js          liaisons WebRTC    media.js    micro, caméra, écran
     sound.js        petits sons        tag.js      gendarmes et voleurs
     board-paint.js  dessin d'un tableau, et les modèles
-    ui/             lobby, hud, people, chat, share, board, animate, build, kit
+    export/         compte rendu PDF et Word, fabriqués dans le navigateur
+    scene/          scène à intégrer : vie des personnages, caméra, diapositives, page composer
+    ui/             lobby, hud, people, chat, share, board, animate, session, groups, debate, report, build, kit
     world/          world, room, terrace, ground, furniture, avatar, materials, palette,
-                    fx, overlay, minimap, geo
+                    fx, overlay, minimap, geo, camps
+  vendor/           Three.js et pdf.js, copiés tels quels. pdf.js ne se charge que si on dépose un PDF.
 scripts/
   mise-en-ligne.sh  mise à jour du serveur, avec retour arrière
   apercus.js        refait les images du site
@@ -101,6 +110,7 @@ tests/              Jest à la racine, parcours Playwright dans tests/e2e
 | Clé | Contenu |
 | --- | --- |
 | `creatorToken:<salle>` | Le droit d'animer sur les salles qu'on a créées |
+| `hostKey:<salle>` | La clé d'un lien d'animation ouvert sur cet ordinateur |
 | `insuffle_client` | L'identifiant de la personne |
 | `insuffle_session`, `insuffle_avatar` | Prénom, micro et caméra voulus, tenue |
 | `insuffle_settings`, `insuffle_mic`, `insuffle_cam`, `insuffle_out` | Réglages et appareils |
@@ -161,6 +171,8 @@ Le même fichier gère les corps (rayon de 25 cm), les collisions, les portes (1
 
 **Micro** : annulation d'écho, réduction de bruit et gain automatique du navigateur.
 
+**Voix dans l'espace** : chaque voix passe par un `StereoPannerNode`, réglé sur la position à l'écran. Le son traité par Web Audio n'est pas toujours vu par l'anti-écho du navigateur. C'est donc actif par défaut là où c'est sûr (Chrome, Firefox et Safari sur ordinateur), coupé ailleurs, et chacun peut choisir. Si le contexte audio ne démarre pas, la voix reprend le chemin simple, sans coupure.
+
 ### Relais TURN
 
 Deux navigateurs se trouvent grâce à STUN. Derrière un pare-feu d'entreprise strict, ça ne suffit pas : il faut un relais, comme [coturn](https://github.com/coturn/coturn).
@@ -201,12 +213,14 @@ La qualité **Automatique** mesure le temps par image et allège si besoin. Une 
 | Rôle | Comment on l'obtient | Où il est gardé |
 | --- | --- | --- |
 | Création | Le `creatorToken` donné à la création | Le navigateur qui a créé la salle, et le fichier de la salle |
-| Animation | Confiée par une personne qui anime | Le fichier de la salle, par `clientId` |
+| Animation | Confiée par une personne qui anime, ou lien d'animation | Le fichier de la salle, par `clientId` |
 | Participant | Par défaut | |
 
 Le tableau complet des droits est dans le [guide](GUIDE.md#14-qui-a-le-droit-de-faire-quoi).
 
-**Rendre l'animation à quelqu'un qui l'a perdue**, quand personne d'autre n'anime la salle :
+**Le lien d'animation** est `/r/<id>#animateur=<clé>`. Ce qui suit le `#` n'est jamais envoyé au serveur par le navigateur, donc jamais écrit dans un journal. La page range la clé, la retire de la barre d'adresse, et la présente dans `join-room`. Elle dispense du verrou, du mot de passe et de la fermeture, comme le jeton de création. Elle ne permet ni de fermer la salle, ni de voir ou de changer le lien.
+
+**Rendre l'animation à quelqu'un qui l'a perdue**, quand personne d'autre n'anime la salle et que le lien d'animation est perdu :
 
 1. Sur le serveur, ouvrez `data/rooms/<id>.json` et lisez `creatorToken`. L'`id` est dans l'adresse de la salle.
 2. Dans le navigateur de la personne, sur le site, ouvrez la console et tapez :
@@ -217,7 +231,7 @@ Ce jeton donne tous les droits. Ne l'envoyez pas dans une conversation ouverte.
 
 ## 9. Sauvegarde
 
-Un fichier par salle : `data/rooms/<id>.json`, ou dans `DATA_DIR`.
+Un fichier par salle : `data/rooms/<id>.json`, ou dans `DATA_DIR`. Les images collées sur les tableaux sont à côté, dans `images/<id>/`.
 
 - Écriture regroupée : au plus une toutes les 1,5 seconde par salle, plus une toutes les 15 secondes si quelqu'un est là.
 - Écriture sûre : fichier temporaire, puis renommage. Une panne ne laisse pas de fichier à moitié écrit.
@@ -226,12 +240,15 @@ Un fichier par salle : `data/rooms/<id>.json`, ou dans `DATA_DIR`.
 
 | Gardé | Pas gardé |
 | --- | --- |
-| Nom, taille, annexes, lumière, portée, verrou, mot de passe, code d'invitation | Votes et résultats |
+| Nom, taille, annexes, lumière, portée, verrou, mot de passe, code d'invitation, clé d'animation | Votes en cours |
 | Mobilier, noms, portails, espaces | Minuteurs |
-| Tableaux : traits, textes, post-it, points, modèle, titre | Partages d'écran |
+| Tableaux : traits, textes, post-it, points, images, modèle, titre | Partages d'écran |
+| Déroulé, consigne, décisions, groupes gardés, débat en cours, résultats des votes et des débats | |
 | Notes de table | Mains levées |
 | 200 derniers messages à toute la salle | Messages de groupe |
 | Pour chaque personne : prénom, place, droits, statut, micro coupé par l'animation (400 personnes au plus) | Exclusions de dix minutes, si le serveur redémarre |
+
+**Images** : une salle qui s'endort jette celles qui ne sont plus sur aucun tableau depuis un jour. Supprimer la salle depuis la page de suivi supprime aussi ses images.
 
 **Sauvegarder** : copiez le dossier. **Restaurer** : arrêtez le serveur, remettez le dossier, redémarrez. **Supprimer une salle** : la page de suivi, ou effacer son fichier quand elle est vide.
 
@@ -248,6 +265,9 @@ Aucune salle n'est effacée automatiquement. Pensez-y si vous devez respecter un
 | `GET /api/rooms/:id` | Informations publiques | nom, plan, annexes, présents, verrou, mot de passe ou non |
 | `GET /api/invite/:code` | Trouver une salle par son code | `{ roomId, url }` |
 | `GET /api/ice` | Serveurs STUN et TURN | `{ iceServers }` |
+| `POST /api/rooms/:id/images` | Envoyer une image de tableau. En-tête `X-Upload-Key`, reçu en entrant dans la salle | `{ success, file }` |
+| `GET /images/:id/:nom` | Une image de tableau | L'image |
+| `GET /scene`, `GET /api/scene`, `GET /api/scene/options`, `GET /scene/composer` | Scènes à intégrer, voir le [chapitre 19](#19-lapi-de-scènes) | HTML ou JSON |
 | `GET /`, `GET /r/:id` | Accueil, salle | HTML |
 
 Erreurs : `403 invalid_code`, `400 name_required`, `404 room_not_found`, `413 too_large`, `429 too_many_requests`, `503 server_full`.
@@ -280,12 +300,19 @@ Le navigateur envoie, le serveur vérifie, applique, puis diffuse. La plupart r�
 | `chat-message`, `chat-typing` | | de même nom. En `group`, seulement à ceux qui entendent la personne |
 | `board-open`, `board-close`, `board-peek` | | `board-users` |
 | `board-put`, `board-remove`, `board-vote`, `board-meta`, `board-live` | | `board-put`, `board-remove`, `board-meta`, `board-live` |
+| `board-put-many`, `board-remove-many`, `board-shift` | | de même nom, pour un paquet d'éléments |
 | `get-notes`, `update-notes` | | `notes-updated` |
 | `cast-vote` | | `vote-updated` |
 | `broadcast` | A | `participant-broadcast-changed` |
 | `admin-teleport` | A | `participants-teleported` |
 | `trigger-effect` (`confetti`, `applause`, `spotlight`, `gong`) | A | `effect-triggered` |
 | `create-vote`, `end-vote` | A | `vote-created`, `vote-ended` |
+| `forget-vote` | A | `vote-forgotten`. Un vote terminé part à tous avec `vote-logged`. |
+| `set-brief`, `set-agenda`, `go-step` | A | `brief`, `agenda`. Le déroulé complet ne part qu'aux personnes qui animent. |
+| `put-decision`, `remove-decision` | A | `decision`, `decision-removed` |
+| `save-groups`, `remove-groups` | A | `group-sets`, aux personnes qui animent |
+| `start-debate`, `end-debate` | A | `debate`. C'est le serveur qui compte, d'après les positions. |
+| `report` | A | Rien. Rend la matière du compte rendu. |
 | `create-timer`, `pause-timer`, `extend-timer`, `cancel-timer` | A | `timer-changed`, `timer-ended`, `timer-cancelled` |
 | `mute-all`, `set-participant-muted`, `lower-all-hands` | A | `participant-mute-changed`, `all-hands-lowered` |
 | `kick-participant` | A | `participant-left`, et `kicked` à la personne |
@@ -296,6 +323,7 @@ Le navigateur envoie, le serveur vérifie, applique, puis diffuse. La plupart r�
 | `board-clear` | A | `board-cleared` |
 | `game-event` | A pour `start` et `stop` | `game-event` |
 | `demote-admin` | C | `role-changed` |
+| `host-link`, `renew-host-link` | C | Rien, ou `role-changed` |
 | `close-room` | C | `room-closed` |
 
 Un partage à toute la salle demandé sans en avoir le droit n'est pas refusé : il devient un partage de proximité.
@@ -311,7 +339,9 @@ Tout est dans `shared/constants.js`.
 | Taille | 10 à 100 m de côté |
 | Portée de la voix | 0,5 à 20 m, 3 par défaut |
 | Meubles | 600 |
-| Tableaux | 80, avec 5 000 traits, 500 textes et 300 post-it chacun |
+| Tableaux | 80, avec 5 000 traits, 500 textes, 300 post-it et 80 images chacun |
+| Images | 950 Ko chacune, 400 et 150 Mo par salle. Le navigateur réduit avant d'envoyer. |
+| Séance | 40 étapes, 200 décisions, 200 résultats, 20 compositions de groupes, consigne de 400 caractères |
 | Votes par points | 3 par personne et par tableau |
 | Votes et minuteurs en même temps | 20 et 20 |
 | Notes | 10 000 caractères par table |
@@ -320,6 +350,8 @@ Tout est dans `shared/constants.js`.
 **Débit par connexion** : 30 positions, 80 modifications de tableau, 20 autres événements par seconde. Un message toutes les 400 ms. Au-delà, le serveur répond `too_fast`.
 
 **Par adresse IP** : 20 essais par minute, créations et codes d'invitation confondus.
+
+**Images** : le type est lu dans les octets, jamais dans ce que dit le navigateur. PNG, JPEG, WebP et GIF seulement. Elles sont servies sous un nom impossible à deviner, avec une politique qui interdit d'exécuter quoi que ce soit.
 
 Un message mal formé ne peut pas faire tomber le serveur : chaque gestionnaire est isolé, et chaque contenu est nettoyé avant d'être gardé.
 
@@ -420,8 +452,8 @@ Vérifiez ensuite que `/health` affiche la bonne `version`. Les personnes en sal
 ## 16. Tester
 
 ```bash
-npm test                          # 122 tests : règles d'espace, salles, serveur
-npm run test:e2e                  # 9 parcours réels dans Chromium
+npm test                          # 172 tests : règles d'espace, salles, séance, scènes, serveur
+npm run test:e2e                  # 16 parcours réels dans Chromium
 npm run test:e2e -- voix ecran    # seulement ceux-là
 ```
 
@@ -457,7 +489,36 @@ Avant de proposer un changement : `npm test` au vert, et le parcours concerné. 
 - **Tout est direct entre navigateurs.** Chaque personne envoie sa voix, sa caméra et son écran à chacun de ceux qui la reçoivent. Au-delà d'une dizaine de personnes au même endroit avec la caméra, il faudrait un relais (SFU, comme LiveKit).
 - **Une seule machine.** Pas de répartition entre plusieurs serveurs.
 - **Pas de comptes.** Le droit de création est lié à un navigateur.
-- **Les votes ne sont pas sauvegardés.**
+- **Un vote en cours** est perdu si le serveur redémarre. Les votes terminés sont gardés.
 - **La configuration s'exporte, mais ne s'importe pas** depuis l'interface.
 - **Notes de table** : le dernier qui écrit l'emporte. Pas de fusion de texte.
 - **Après une coupure**, un partage d'écran à toute la salle reprend en partage de proximité. Il faut le relancer.
+
+## 19. L'API de scènes
+
+Une salle qui vit toute seule, à poser dans une page. **Lecture seule** : aucune clé, aucun compte, rien n'est créé ni gardé sur le serveur. L'adresse contient tout.
+
+| Route | Rend |
+| --- | --- |
+| `GET /scene?…` | La scène, en HTML, pour une iframe |
+| `GET /api/scene?…` | La même en JSON : `{ url, iframe, reglages, notes, scene }`. Ouverte à tous les sites (CORS), gardée une heure en cache. |
+| `GET /api/scene/options` | Tous les réglages, leurs valeurs, leurs défauts, et les meubles |
+| `GET /scene/composer` | La page pour régler, voir et copier |
+
+```bash
+curl 'https://votre-site/api/scene?personnes=15&activite=collaborer:10,pause:5&lumiere=nuit'
+```
+
+**Comment ça marche**
+
+- `shared/scene.js` lit les réglages (`read`), écarte ce qu'il ne comprend pas en le disant dans `notes`, et compose la scène (`compose`) : le lieu, les postes, qui fait quoi et où. Le hasard vient de `graine` : même adresse, même scène, sur le serveur comme dans le navigateur.
+- `client/app/scene/life.js` fait vivre les personnages : marcher par les chemins de `space.js`, écrire au tableau, se rendre visite, changer de camp. `camera.js` cadre quelle que soit la forme de l'iframe.
+- C'est le moteur de la salle (`client/app/world`), sans réseau, sans micro, sans stockage.
+
+**`OPTIONS`, dans `shared/scene.js`, est la seule liste de réglages.** L'API, la page composer et son tableau en sortent. Ajouter un réglage, c'est ajouter une entrée, puis s'en servir dans `compose` ou dans `client/app/scene`.
+
+**Intégration** : `/scene` est la seule page du site qui s'affiche chez les autres (`frame-ancestors *`). Toutes les autres gardent `X-Frame-Options: SAMEORIGIN`. Si un nginx ajoute cet en-tête de son côté, il faut l'en dispenser pour `/scene`.
+
+**Messages** : la scène envoie à la page qui la porte `{ type: 'insuffle:scene', etat: 'prete' }` à la première image, ou `etat: 'image'` si la 3D manque.
+
+**Sobriété** : pause hors de l'écran, image fixe si l'appareil demande moins d'animations, qualité adaptée à la machine.
