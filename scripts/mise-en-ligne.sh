@@ -23,15 +23,16 @@ main() {
   # Ce qu'il faut savoir du serveur pour comprendre un refus. Ne lit rien de secret.
   etat() {
     printf '\nCompte : %s\n' "$(id -un)" >&2
-    for p in $(pgrep -f 'index\.js' || true); do
+    for p in $(pgrep -f 'index\.js|server/inde' || true); do
       case "$(cat "/proc/$p/comm" 2>/dev/null)" in bash|sh|sudo|ssh*) continue ;; esac
       printf 'Processus %s, compte %s, service %s, dossier %s\n' "$p" "$(ps -o user= -p "$p" | tr -d ' ')" "$(ps -o unit= -p "$p" 2>/dev/null | tr -d ' ')" "$(readlink "/proc/$p/cwd" 2>/dev/null || echo illisible)" >&2
     done
   }
 
   # Le site qui tourne en ce moment : dans ce dossier, sinon là où il est.
+  # pm2 peut tronquer la commande (« server/inde »), d'où le second motif.
   [ -f server/index.js ] && app=$(pwd -P)
-  for p in $(pgrep -f 'index\.js' || true); do
+  for p in $(pgrep -f 'index\.js|server/inde' || true); do
     case "$(cat "/proc/$p/comm" 2>/dev/null)" in bash|sh|sudo|ssh*) continue ;; esac
     d=$(readlink -f "/proc/$p/cwd" 2>/dev/null) || continue
     [ "$(basename "$d")" = server ] && d=$(dirname "$d")
