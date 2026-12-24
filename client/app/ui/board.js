@@ -3,7 +3,7 @@
 import { S, bus, person, boardIdOf, Environments, Space, CONSTANTS } from '../state.js';
 import { ask, emit, emitLive } from '../net.js';
 import { boardData, boardChanged } from '../game.js';
-import { paintBoard, paintStroke, fit, bounds, postitText, textBox, pictures, TEMPLATES } from '../board-paint.js';
+import { paintBoard, paintStroke, fit, bounds, postitText, textBox, pictures, boardImage, TEMPLATES } from '../board-paint.js';
 import { el, fill, uid, clamp, throttle, debounce, download, isTyping, plural } from '../util.js';
 import { isPdf, isImage, sendImage, openPdf, sendPage, pagesOf, PAGES_AT_ONCE } from './board-files.js';
 import { ic, iconButton, toast, confirm, ask as prompt, menu, closeMenu, choice } from './kit.js';
@@ -300,7 +300,7 @@ export class Board {
     menu(anchor, [...Object.entries(TEMPLATES).map(([id, t]) => el('button.mi', { onclick: () => { closeMenu(); set(id); } }, ic('template', 18), el('span', {}, t.name, el('small', {}, t.hint)))), this.data.template ? el('button.mi', { onclick: () => { closeMenu(); set(null); } }, ic('close', 18), el('span', {}, 'Retirer le modèle')) : null], { align: 'end', class: 'wide' });
   }
   async clear() { if (!S.me.isAdmin) { toast('Seule la personne qui anime peut tout effacer. La gomme et Suppr restent à vous.'); return; } if (await confirm({ title: 'Tout effacer ?', text: 'Traits, textes, post-it et images disparaissent pour tout le monde. On ne peut pas revenir en arrière.', yes: 'Tout effacer', danger: true })) ask('board-clear', { boardId: this.id }); }
-  async png() { await pictures(this.data); if (!this.id) return; const b = bounds(this.data) || { w: 1200, h: 750 }, k = Math.min(2, 5000 / Math.max(b.w + 120, b.h + 120)), c = document.createElement('canvas'), w = Math.max(700, b.w + 120), h = Math.max(450, b.h + 120); c.width = w * k; c.height = h * k; const v = fit(this.data, w, h, 60); paintBoard(c.getContext('2d'), this.data, v, w, h, { dpr: k, full: true }); c.toBlob((f) => download((this.title.textContent || 'tableau').replace(/[^\wÀ-ÿ]+/g, '-').toLowerCase() + '.png', f)); }
+  async png() { const data = this.data, name = this.title.textContent; await pictures(data); boardImage(data, 5000).toBlob((f) => download((name || 'tableau').replace(/[^\wÀ-ÿ]+/g, '-').toLowerCase() + '.png', f)); }
 }
 
 /* ================= Table de travail : notes partagées et tableau ================= */

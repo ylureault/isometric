@@ -160,6 +160,11 @@ export function paintBoard(ctx, board, view, w, h, o) {
   }
   for (const p of board.postits) paintPostit(ctx, p);
 }
+// Un tableau entier en image, bien cadré. `units` : sa largeur, en unités du tableau.
+export function boardImage(board, side) {
+  const b = bounds(board) || { w: 1200, h: 750 }, w = Math.max(700, b.w + 120), h = Math.max(450, b.h + 120), k = Math.min(2, side / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.units = w;
+  paintBoard(c.getContext('2d'), board, fit(board, w, h, 60), w, h, { dpr: k, full: true }); return c;
+}
 export function textBox(ctx, t) {
   ctx.font = `600 ${t.size || 28}px ${FONT}`;
   const lines = String(t.text || '').split('\n');
