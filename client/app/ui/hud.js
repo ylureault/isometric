@@ -6,7 +6,7 @@ import { game, recenter, interact, react, setStatus, REACTIONS, STATUSES, follow
 import { canShare, media, setMicOn, openMic, openCam, closeCam, devices, closeAll, EXPLAIN } from '../media.js';
 import * as rtc from '../rtc.js';
 import { play } from '../sound.js';
-import { phone } from '../device.js';
+import { embedded, phone } from '../device.js';
 import { Minimap } from '../world/minimap.js';
 import { camOf, showVideo } from '../world/overlay.js';
 import { el, fill, $, local, names, plural, isTyping, download } from '../util.js';
@@ -123,7 +123,7 @@ export function mountHud() {
   function moreMenu(b) { const pl = !!game.world.cam.tplan; menu(b, [item('gallery', faces.mode === 'gallery' ? 'Quitter la galerie' : 'Voir tous les visages', () => faces.toggle(), { hint: 'G' }), item(pl ? 'cube' : 'plan', pl ? 'Vue en volume' : 'Vue de dessus', togglePlan, { hint: 'V' }), item('full', document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran', full, { hint: 'F' }), item('share', 'Inviter du monde', invite), el('hr'), ...(places().length > 1 ? [el('div.menu-title', {}, 'Aller'), ...places().filter((p) => !p.me).map((p) => item(PLACE[p.kind], p.name, () => visit(p.id), { hint: p.n || '' })), el('hr')] : []), item('settings', 'Réglages', () => panel.show('settings')), phone ? null : item('help', 'Raccourcis clavier', keysHelp, { hint: '?' }), B.leave.offsetParent ? null : item('leave', 'Quitter la salle', quit)], { up: true, align: 'end' }); }
   const full = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); };
   const togglePlan = () => { const on = !game.world.cam.tplan; game.world.setPlan(on); if (on) game.world.cam.tview = Math.min(S.room.gridSize * 1.14, 22); cam(); };
-  async function quit() { if (await confirm({ title: 'Quitter la salle ?', text: 'Tout est gardé. Vous pourrez revenir avec le même lien.', yes: 'Quitter' })) { leave(); closeAll(); location.href = '/'; } }
+  async function quit() { if (await confirm({ title: 'Quitter la salle ?', text: 'Tout est gardé. Vous pourrez revenir avec le même lien.', yes: 'Quitter' })) { leave(); closeAll(); if (embedded) ended({ kind: 'left' }); else location.href = '/'; } }
 
   /* ---- Caméra et plan ---- */
   const map = el('canvas.minimap', { title: 'Cliquer pour y aller', 'aria-label': 'Plan de la salle' }), planB = iconButton('plan', 'Vue de dessus (V)', togglePlan), back = iconButton('target', 'Revenir sur moi (C)', recenter);
@@ -193,8 +193,8 @@ export function mountHud() {
 
 /* ================= Fin de partie ================= */
 function ended(d) {
-  closeMenu(); const mine = holdsRoom(), T = { kicked: ['Vous avez été retiré de la salle', 'La personne qui anime vous a fait sortir.'], replaced: ['La salle est ouverte ailleurs', 'Vous êtes entré depuis un autre onglet ou un autre appareil. Vous n\'êtes qu\'à un seul endroit à la fois, comme en vrai.'], room_closed: ['La salle est fermée', mine ? 'Tout son contenu est gardé. Vous pouvez la rouvrir quand vous voulez.' : 'La personne qui anime l\'a fermée. Merci d\'être venu.'] }[d.kind] || ['Vous n\'êtes plus dans la salle', 'La connexion n\'a pas pu être rétablie.'];
+  closeMenu(); const mine = holdsRoom(), T = { left: ['Vous avez quitté la salle', 'Tout est gardé. Vous pouvez revenir quand vous voulez.'], kicked: ['Vous avez été retiré de la salle', 'La personne qui anime vous a fait sortir.'], replaced: ['La salle est ouverte ailleurs', 'Vous êtes entré depuis un autre onglet ou un autre appareil. Vous n\'êtes qu\'à un seul endroit à la fois, comme en vrai.'], room_closed: ['La salle est fermée', mine ? 'Tout son contenu est gardé. Vous pouvez la rouvrir quand vous voulez.' : 'La personne qui anime l\'a fermée. Merci d\'être venu.'] }[d.kind] || ['Vous n\'êtes plus dans la salle', 'La connexion n\'a pas pu être rétablie.'];
   for (const m of document.querySelectorAll('dialog[open]')) m.remove(); setMicOn(false); closeAll();
-  const again = d.kind !== 'kicked' && (d.kind !== 'room_closed' || mine); modal({ title: T[0], fixed: true, class: 'small', body: [el('p.lead', {}, T[1]), el('footer', {}, el('a.btn', { href: '/' }, 'Accueil'), again ? button(d.kind === 'replaced' ? 'Reprendre ici' : d.kind === 'room_closed' ? 'Rouvrir' : 'Revenir', { class: 'primary', autofocus: true, onclick: () => location.reload() }) : null)] });
+  const again = d.kind !== 'kicked' && (d.kind !== 'room_closed' || mine); modal({ title: T[0], fixed: true, class: 'small', body: [el('p.lead', {}, T[1]), el('footer', {}, embedded ? null : el('a.btn', { href: '/' }, 'Accueil'), again ? button(d.kind === 'replaced' ? 'Reprendre ici' : d.kind === 'room_closed' ? 'Rouvrir' : 'Revenir', { class: 'primary', autofocus: true, onclick: () => location.reload() }) : null)] });
 }
 export { resume, download, button };

@@ -26,6 +26,7 @@ SHOTS=/tmp/captures npm run test:e2e -- tableaux   # avec captures d'écran
 | `scenes` | l'API de scènes : intégrée sur un autre site, cinq minutes de vie, page composer |
 | `animation` | groupes, minuteur, vote, tirage, jeu, réglages de la salle |
 | `amenager` | glisser, déplacer, tourner, annuler, relier les portails |
+| `integree` | une salle affichée dans un autre site : prénom reçu, micro, quitter, revenir |
 | `mobile` | iPhone et Android au doigt : entrer, parler, marcher, écrire, micro refusé, navigateur d'application, retour après un appel |
 | `retours` | revenir, coupure réseau, second onglet, salle fermée, téléphone |
 

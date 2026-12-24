@@ -7,7 +7,7 @@ import { LOOKS, DEFAULT_LOOK, randomLook } from '../world/palette.js';
 import { media, openMic, setMicOn, openCam, closeCam, measure, EXPLAIN } from '../media.js';
 import { showVideo } from '../world/overlay.js';
 import { el, fill, local, copy, $ } from '../util.js';
-import { android, chromeLink } from '../device.js';
+import { android, chromeLink, embedded } from '../device.js';
 import { button, choice, ic, toast } from './kit.js';
 
 export const PARTS = [['skin', 'Peau'], ['hair', 'Cheveux'], ['shirt', 'Haut'], ['pants', 'Bas'], ['shoes', 'Chaussures']];
@@ -77,7 +77,7 @@ export async function lobby(roomId, info) {
   const offs = [bus.on('media', sync), off];
   const editor = lookEditor(look, (l) => { a.setLook(l); saveLook(l); });
   const form = el('form.lobby', {},
-    el('a.lobby-back', { href: '/', title: 'Retour à l\'accueil' }, ic('undo', 16), 'Accueil'),
+    embedded ? null : el('a.lobby-back', { href: '/', title: 'Retour à l\'accueil' }, ic('undo', 16), 'Accueil'),
     el('div.lobby-head', {}, el('h1', {}, info.name), el('p', {}, info.closed ? 'Cette salle est fermée.' : info.participantCount ? (info.participantCount > 1 ? info.participantCount + ' personnes sont déjà là.' : 'Une personne est déjà là.') : 'Personne pour l\'instant. Vous ouvrez le bal.'), holdsRoom(roomId) ? el('p.host', {}, ic('crown', 14), 'Vous entrez pour animer.') : null),
     el('label.field', {}, el('span', {}, 'Comment vous appelle-t-on ?'), name), passRow,
     el('div.avs', {}, micB, camB), cam, note, out,

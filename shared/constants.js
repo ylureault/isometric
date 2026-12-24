@@ -2,7 +2,7 @@
 // 1 case = 1 mètre partout : rayon de parole, vitesse, mobilier.
 
 const CONSTANTS = {
-  VERSION: '3.2.0',
+  VERSION: '3.2.1',
 
   GRID_MIN: 10,
   GRID_MAX: 100,

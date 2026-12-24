@@ -12,6 +12,7 @@ import { media } from './media.js';
 import { net, emit, ask } from './net.js';
 import * as rtc from './rtc.js';
 import { mountPhone } from './phone.js';
+import { embedded } from './device.js';
 
 const id = decodeURIComponent((location.pathname.match(/\/r\/([^/]+)/) || [])[1] || new URLSearchParams(location.search).get('room') || '');
 const splash = $('#splash');
@@ -23,7 +24,7 @@ addEventListener('hashchange', () => { if (keepHostKey()) location.reload(); });
 
 function stop(title, text, retry) {
   splash.classList.add('stop');
-  splash.replaceChildren(el('h1', {}, title), el('p', {}, text), el('div.row', {}, el('a.btn', { href: '/' }, 'Retour à l\'accueil'), retry ? el('button.btn.primary', { onclick: () => location.reload() }, 'Réessayer') : null));
+  splash.replaceChildren(el('h1', {}, title), el('p', {}, text), el('div.row', {}, embedded ? null : el('a.btn', { href: '/' }, 'Retour à l\'accueil'), retry ? el('button.btn.primary', { onclick: () => location.reload() }, 'Réessayer') : null));
 }
 
 async function find() {

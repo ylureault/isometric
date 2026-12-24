@@ -7,7 +7,7 @@ Salle de travail virtuelle en 3D isométrique. Serveur Node.js (Express + Socket
 ```bash
 npm install
 npm start          # http://localhost:3000, code de création : insuffle
-npm test           # 177 tests Jest, doivent rester verts
+npm test           # 178 tests Jest, doivent rester verts
 npm run test:e2e   # parcours réels dans Chromium (Playwright), voir tests/e2e/README.md
 node scripts/apercus.js   # refait les images du site (serveur lancé)
 ```
@@ -18,7 +18,7 @@ node scripts/apercus.js   # refait les images du site (serveur lancé)
 - Toutes les salles ont le même lieu : `Space.place('commun', 26)`, soit une grande pièce, une terrasse et trois salles de réunion (les « annexes »). L'interface ne propose ni plan, ni taille, ni création d'espace.
 - 1 case = 1 mètre. Dans la 3D, `x` = `x` de la grille et `z` = `y` de la grille.
 - Le serveur décide des droits (`server/realtime.js`). Le client ne fait que les refléter.
-- L'API de scènes (`/scene`, `/api/scene`) est publique et en lecture seule : elle ne doit jamais rien écrire. Ses réglages ont une seule source, `OPTIONS` dans `shared/scene.js`. `/scene` est la seule page affichable dans une iframe d'un autre site.
+- L'API de scènes (`/scene`, `/api/scene`) est publique et en lecture seule : elle ne doit jamais rien écrire. Ses réglages ont une seule source, `OPTIONS` dans `shared/scene.js`. `/scene` s'affiche dans une iframe de n'importe quel site. Une salle (`/r/…`) ne s'affiche que chez les sites de `EMBED_ORIGINS` (par défaut la-facilitation.fr). Aucune autre page ne s'affiche ailleurs : dans une salle intégrée (`embedded`), ne jamais renvoyer vers l'accueil.
 - Au téléphone aussi : pas de table d'imports (`importmap`), Three.js s'appelle par son chemin relatif. Le parcours `mobile` doit rester vert.
 - Les pages HTML sont des gabarits : `{{BASE}}` donne une adresse versionnée, ce qui évite tout problème de cache.
 - Textes en français, phrases courtes, vouvoiement, pas de tiret long.

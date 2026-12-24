@@ -402,6 +402,7 @@ Il faut Node.js 18 ou plus, les WebSockets, **HTTPS** (sans lui, ni micro ni cam
 | `PORT` | `3000` | Port d'écoute |
 | `PUBLIC_URL` | déduit de la requête | Adresse du site, pour les aperçus de lien |
 | `CLIENT_ORIGIN` | toutes | Domaines autorisés, séparés par des virgules |
+| `EMBED_ORIGINS` | `https://la-facilitation.fr` | Sites qui peuvent afficher une salle, séparés par des virgules. Vide : aucun |
 | `DATA_DIR` | `data/rooms` | Le dossier **exact** des fichiers de salle |
 | `INSUFFLE_CREATE_CODE` | `insuffle` | Code pour ouvrir une salle. **À changer** |
 | `INSUFFLE_ADMIN_KEY` | `insuffle-read` | Clé de la page de suivi. **À changer** |
@@ -436,6 +437,16 @@ location / {
   proxy_read_timeout 3600s;
 }
 ```
+
+### Afficher une salle dans un autre site
+
+```html
+<iframe src="https://votre-site/r/IDENTIFIANT#nom=Marie%20Dupont" title="La salle"
+  allow="microphone; camera; display-capture; fullscreen; autoplay; clipboard-write"
+  style="width:100%;height:80vh;border:0"></iframe>
+```
+
+Le site doit être dans `EMBED_ORIGINS`. Sans `allow`, ni micro ni caméra. `#nom=` préremplit le prénom et n'est jamais envoyé au serveur. « Quitter » reste dans le cadre et propose de revenir.
 
 ### Mettre à jour
 
@@ -472,8 +483,8 @@ Vérifiez ensuite que `/health` affiche la bonne `version`. Les personnes en sal
 ## 16. Tester
 
 ```bash
-npm test                          # 177 tests : règles d'espace, salles, séance, scènes, serveur
-npm run test:e2e                  # 17 parcours réels dans Chromium
+npm test                          # 178 tests : règles d'espace, salles, séance, scènes, serveur
+npm run test:e2e                  # 18 parcours réels dans Chromium
 npm run test:e2e -- voix ecran    # seulement ceux-là
 ```
 
@@ -537,7 +548,7 @@ curl 'https://votre-site/api/scene?personnes=15&activite=collaborer:10,pause:5&l
 
 **`OPTIONS`, dans `shared/scene.js`, est la seule liste de réglages.** L'API, la page composer et son tableau en sortent. Ajouter un réglage, c'est ajouter une entrée, puis s'en servir dans `compose` ou dans `client/app/scene`.
 
-**Intégration** : `/scene` est la seule page du site qui s'affiche chez les autres (`frame-ancestors *`). Toutes les autres gardent `X-Frame-Options: SAMEORIGIN`. Si un nginx ajoute cet en-tête de son côté, il faut l'en dispenser pour `/scene`.
+**Intégration** : `/scene` s'affiche chez tout le monde (`frame-ancestors *`). Une salle ne s'affiche que chez les sites de `EMBED_ORIGINS`. Toutes les autres pages gardent `X-Frame-Options: SAMEORIGIN`. Si un nginx ajoute cet en-tête de son côté, il faut l'en dispenser pour `/scene`.
 
 **Messages** : la scène envoie à la page qui la porte `{ type: 'insuffle:scene', etat: 'prete' }` à la première image, ou `etat: 'image'` si la 3D manque.
 
