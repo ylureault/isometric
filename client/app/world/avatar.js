@@ -203,7 +203,7 @@ export class Avatar {
     this.group.add(this.blob, this.ring);
 
     this.t = Math.random() * 100; this.phase = 0;
-    this.yaw = 0; this.speed = 0; this.w = { walk: 0, sit: 0, hand: 0, talk: 0, run: 0 };
+    this.yaw = 0; this.speed = 0; this.w = { walk: 0, sit: 0, hand: 0, talk: 0, run: 0, write: 0, type: 0 };
     this.lookYaw = 0; this.lookPitch = 0; this.emote = null; this.blink = 1 + Math.random() * 4; this.pop = 0;
     this.setLook(look || DEFAULT_LOOK);
   }
@@ -221,7 +221,7 @@ export class Avatar {
 
   play(name) { this.emote = { name, t: 0 }; }
 
-  // s : { x, z, h (hauteur du sol), dx, dy (regard), speed, sitting, talking 0..1, hand, lookAt {x,z}|null, away }
+  // s : { x, z, h (hauteur du sol), dx, dy (regard), speed, sitting, talking 0..1, hand, act 'write'|'type'|null, lookAt {x,z}|null, away }
   update(dt, s) {
     dt = Math.min(dt, 0.1);
     this.t += dt;
@@ -232,6 +232,7 @@ export class Avatar {
     w.sit = damp(w.sit, s.sitting ? 1 : 0, 9, dt);
     w.hand = damp(w.hand, s.hand ? 1 : 0, 9, dt);
     w.talk = damp(w.talk, s.talking || 0, 14, dt);
+    w.write = damp(w.write, s.act === 'write' ? 1 : 0, 8, dt); w.type = damp(w.type, s.act === 'type' ? 1 : 0, 8, dt);
     this.phase += dt * s.speed * lerp(3.3, 2.35, w.run);
 
     g.position.set(s.x, s.h || 0, s.z);
@@ -264,9 +265,12 @@ export class Avatar {
       aR[0] += (-0.42 + Math.sin(t * 3.1) * 0.22) * k; aR[2] += (-0.1 + Math.sin(t * 2.3) * 0.12) * k; fR += (-0.95 + Math.sin(t * 4.3) * 0.32) * k;
       aL[0] += (-0.16 + Math.sin(t * 2.2 + 1) * 0.14) * k; fL += (-0.45 + Math.sin(t * 3.4 + 2) * 0.22) * k;
     }
+    // Écrire au tableau, le bras levé ; prendre des notes, les mains sur la table.
+    if (w.write > 0.01) { aR[0] = lerp(aR[0], -1.72 + Math.sin(t * 2.1) * 0.12, w.write); aR[1] = lerp(aR[1], 0.12 + Math.sin(t * 9) * 0.07, w.write); aR[2] = lerp(aR[2], 0.02, w.write); fR = lerp(fR, -0.42 + Math.sin(t * 11) * 0.09, w.write); }
+    if (w.type > 0.01) { aR[0] = lerp(aR[0], -0.72, w.type); aR[1] = lerp(aR[1], 0.2 + Math.sin(t * 6.2) * 0.05, w.type); fR = lerp(fR, -0.92 + Math.sin(t * 13) * 0.04, w.type); aL[0] = lerp(aL[0], -0.7, w.type); aL[1] = lerp(aL[1], -0.24, w.type); fL = lerp(fL, -0.98, w.type); }
     if (w.hand > 0.01) { aR[0] = lerp(aR[0], 0.05, w.hand); aR[2] = lerp(aR[2], -2.75 + Math.sin(t * 5) * 0.07, w.hand); fR = lerp(fR, -0.1, w.hand); }
 
-    let nod = Math.sin(t * 6.3) * 0.05 * w.talk + Math.sin(t * 0.6) * 0.025, tilt = Math.sin(t * 0.43) * 0.03, lift = 0, spin = 0;
+    let nod = Math.sin(t * 6.3) * 0.05 * w.talk + Math.sin(t * 0.6) * 0.025 + 0.24 * w.type, tilt = Math.sin(t * 0.43) * 0.03, lift = 0, spin = 0;
     if (this.emote) {
       const e = this.emote; e.t += dt;
       const D = { wave: 1.8, clap: 1.9, jump: 1.3, love: 1.9, thumb: 1.7, laugh: 1.8, dance: 2.6, gulp: 1.5 }[e.name] || 1.5, k = clamp(Math.min(e.t / 0.18, (D - e.t) / 0.25), 0, 1), T = e.t;

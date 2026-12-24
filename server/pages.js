@@ -67,5 +67,5 @@ module.exports = function mountPages(app, roomManager) {
   app.use('/shared', express.static(SHARED, revalidate));
   app.get('/favicon.ico', (req, res) => res.redirect(301, '/client/img/icon.svg'));
 
-  return { build: () => build };
+  return { build: () => build, render, send, origin };
 };

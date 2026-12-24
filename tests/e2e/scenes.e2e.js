@@ -1,0 +1,31 @@
+// L'API de scènes : intégrée sur un autre site, elle s'affiche, elle vit, et elle
+// ne demande rien. La page « composer » fabrique une adresse qui marche.
+const http = require('http');
+const { run } = require('./lib');
+
+run('Scènes', async (b) => {
+  const get = async (p) => { const r = await fetch(b.url + p); return { r, body: r.headers.get('content-type').includes('json') ? await r.json() : await r.text() }; };
+  const api = await get('/api/scene?personnes=15&activite=collaborer:10,pause:5&lumiere=nuit&licorne=1');
+  b.check('l\'API répond en JSON, ouverte à tous les sites', api.r.headers.get('access-control-allow-origin') === '*' && api.body.scene.personnes.length === 15 && api.body.url.endsWith('/scene?personnes=15&activite=collaborer:10,pause:5&lumiere=nuit'.replace('personnes=15&', '')), api.body.url);
+  b.check('elle dit ce qu\'elle n\'a pas compris', api.body.notes.length === 1 && /licorne/.test(api.body.notes[0])); const opt = await get('/api/scene/options'); b.check('elle décrit tous ses réglages et ses meubles', Object.keys(opt.body.reglages).length > 20 && opt.body.meubles.length > 30);
+  const write = await Promise.all(['POST', 'PUT', 'DELETE'].map((method) => fetch(b.url + '/api/scene', { method }))); b.check('lecture seule', write.every((r) => r.status === 404));
+  const page = await get('/scene'), home = await get('/'); b.check('seule la scène s\'affiche chez les autres', !page.r.headers.get('x-frame-options') && /frame-ancestors \*/.test(page.r.headers.get('content-security-policy')) && home.r.headers.get('x-frame-options') === 'SAMEORIGIN');
+
+  // Un autre site, une autre adresse, une simple iframe.
+  const other = http.createServer((q, s) => { s.setHeader('content-type', 'text/html; charset=utf-8'); s.end(`<body style="margin:0;background:rgb(10,200,90)"><script>window.etats=[];addEventListener('message',e=>etats.push([e.origin,e.data.type,e.data.etat]))</script><iframe src="${b.url}/scene?qualite=legere&fond=transparent&prenoms=oui&activite=collaborer:12,circuler:3&rythme=vif" title="Une salle animée" style="width:640px;height:360px;border:0"></iframe></body>`); }).listen(0); const port = other.address().port;
+  const [host, comp] = await Promise.all([b.open(`http://127.0.0.1:${port}/`, { context: { viewport: { width: 660, height: 400 }, permissions: [] } }), b.open('/scene/composer', { context: { viewport: { width: 1200, height: 760 }, acceptDownloads: true } })]);
+  await b.until('la scène s\'affiche sur un autre site, et le lui dit', host, ([o]) => window.etats.some((e) => e[0] === o && e[1] === 'insuffle:scene' && e[2] === 'prete'), [b.url], 30000);
+  const f = host.frames()[1], where = () => f.evaluate(() => INSUFFLE.scene.life.people.map((p) => [p.x, p.y, p.name])); const before = await where(); await host.waitForTimeout(5000); const after = await where();
+  b.check('quinze personnes, chacune son prénom', after.length === 15 && new Set(after.map((p) => p[2])).size === 15 && await f.locator('#tags span').count() === 15); b.check('ça bouge tout seul', after.filter((p, i) => Math.hypot(p[0] - before[i][0], p[1] - before[i][1]) > 0.3).length >= 2, after.length);
+  b.check('on n\'interagit pas : la page hôte garde ses clics', await f.evaluate(() => getComputedStyle(document.getElementById('vue')).pointerEvents) === 'none'); b.check('le fond transparent laisse voir la page', await f.evaluate(() => getComputedStyle(document.body).backgroundColor) === 'rgba(0, 0, 0, 0)');
+  b.check('aucun cookie, rien de stocké par la scène', await f.evaluate(() => !document.cookie && Object.keys(localStorage).every((k) => ['insuffle_vu', 'insuffle_settings'].includes(k)))); if (process.env.SHOTS) await host.screenshot({ path: process.env.SHOTS + '/scene-hote.png' }); other.close();
+  // Cinq minutes de vie en accéléré : personne ne traverse un meuble, personne ne se perd.
+  const life = await f.evaluate(async () => { const { life: l, world } = INSUFFLE.scene, long = new Map(), out = { inside: 0, longest: 0, wrote: 0, bad: 0 }, paint = world.paintBoard.bind(world); world.paintBoard = (...a) => { out.wrote++; paint(...a); }; for (let i = 0; i < 6000; i++) { l.update(0.05); if (i % 250 === 0) await new Promise((r) => setTimeout(r, 0)); for (const p of l.people) { long.set(p, p.path ? (long.get(p) || 0) + 0.05 : 0); out.longest = Math.max(out.longest, long.get(p)); if (!Number.isFinite(p.x + p.y)) out.bad++; if (!p.sit && !(p.path && p.path[0].loose) && !world.space.isFree(p.x, p.y, 0.2)) out.inside++; } } return out; });
+  b.check('après cinq minutes, personne dans un meuble ni coincé, et les tableaux se remplissent', !life.inside && !life.bad && life.longest < 40 && life.wrote > 5, life);
+
+  await comp.waitForSelector('#cadre iframe.vue', { timeout: 30000 }); await comp.click('#modeles >> text=Débat mouvant'); await b.until('un modèle change l\'adresse', comp, () => /activite=debat/.test(document.querySelector('#sortie input').value) && /activite=debat/.test(location.search));
+  await comp.click('[data-reglage=activite] >> text=Fête'); await comp.click('summary >> text=L\'ambiance'); await comp.click('[data-reglage=lumiere] >> text=Nuit'); await comp.click('[data-reglage=terrasse]');
+  const url = await comp.evaluate(() => document.querySelectorAll('#sortie input')[1].value); b.check('les réglages se cumulent', /activite=debat,fete/.test(url) && /lumiere=nuit/.test(url) && !/terrasse/.test(url), url);
+  await comp.waitForTimeout(700); await comp.waitForFunction(() => { const l = document.querySelectorAll('#cadre iframe'); return l.length === 1 && l[0].classList.contains('vue') && /nuit/.test(l[0].src); }, null, { timeout: 30000 }); const q = new URL(url).searchParams.toString(), again = await get('/api/scene?' + q); b.check('l\'adresse copiée marche telle quelle', !again.body.notes.length && again.body.reglages.lumiere === 'nuit' && again.body.scene.personnes.length === 18);
+  await comp.goto(b.url + '/scene/composer?' + q); await comp.waitForSelector('#reglages details'); b.check('revenir plus tard : tout est là', await comp.evaluate(() => /lumiere=nuit/.test(document.querySelector('#sortie input').value) && document.querySelector('[data-reglage=activite] [data-v=fete]').classList.contains('on')));
+});

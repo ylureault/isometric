@@ -1,0 +1,11 @@
+/* La scène à intégrer : une image vivante, et rien d'autre. */
+@font-face { font-family: Inter; src: url(../fonts/inter.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: transparent; }
+#vue { position: absolute; inset: 0; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; }
+#monde { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .8s; } .prete #monde { opacity: 1; }
+#secours { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } [hidden] { display: none !important; }
+#tags { position: absolute; inset: 0; opacity: 0; transition: opacity .8s .2s; } .prete #tags { opacity: 1; }
+#tags div { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+#tags span { position: absolute; bottom: 0; left: 0; transform: translateX(-50%); padding: 1px 8px; border-radius: 99px; font: 600 12px/19px Inter, system-ui, sans-serif; color: #fff; background: rgba(12,22,41,.78); white-space: nowrap; } #tags .mini span { font-size: 10.5px; padding: 0 6px; line-height: 16px; }
+#tags i { position: absolute; bottom: 4px; left: 0; font-style: normal; font-size: var(--emo, 26px); line-height: 1; animation: monte 2.1s ease-out forwards; } #tags .nom i { bottom: 22px; }
+@keyframes monte { 0% { transform: translate(-50%, 8px) scale(.3); opacity: 0; } 16% { transform: translate(-50%, -4px) scale(1.12); opacity: 1; } 28% { transform: translate(-50%, -8px) scale(1); } 70% { opacity: 1; } 100% { transform: translate(calc(-50% + var(--dx, 0px)), -46px) scale(.95); opacity: 0; } }

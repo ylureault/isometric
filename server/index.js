@@ -10,6 +10,7 @@ const mountPages = require('./pages');
 const mountDashboard = require('./dashboard');
 const mountRealtime = require('./realtime');
 const { mountImages } = require('./images');
+const mountScenes = require('./scenes');
 const { iceServers } = require('./ice');
 const CONSTANTS = require('../shared/constants');
 
@@ -90,7 +91,7 @@ app.get('/api/ice', (req, res) => res.set('Cache-Control', 'no-store').json({ ic
 
 mountImages(app, roomManager);
 const dashboard = mountDashboard(app, io, roomManager);
-mountPages(app, roomManager);
+mountScenes(app, mountPages(app, roomManager));
 const realtime = mountRealtime(io, roomManager);
 roomManager.setDestroyHook(realtime.releaseRoom);
 roomManager.setLoadHook(realtime.wakeRoom);

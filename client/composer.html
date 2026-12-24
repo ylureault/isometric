@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Composer une scène animée · Insuffle Espace</title>
+<meta name="description" content="Fabriquez une salle en 3D où des personnes collaborent, et posez-la sur votre site. Tout se règle dans l'adresse.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0c1629">
+<link rel="icon" href="{{BASE}}/client/img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="{{BASE}}/client/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{BASE}}/client/css/base.css">
+<link rel="stylesheet" href="{{BASE}}/client/css/composer.css">
+</head>
+<body data-origin="{{ORIGIN}}">
+<header class="haut"><a href="/" aria-label="Insuffle Espace, accueil"><img src="{{BASE}}/client/img/logo.png" alt="Insuffle" width="96" height="48"></a><h1>Composer une scène</h1></header>
+<main>
+  <section id="apercu" aria-label="Aperçu">
+    <div id="cadre"></div>
+    <div id="modeles" role="group" aria-label="Partir d'un modèle"></div>
+    <div id="sortie"></div>
+  </section>
+  <section id="reglages" aria-label="Réglages"></section>
+  <section id="doc">
+    <h2>L'adresse fait tout</h2>
+    <p>Pas de clé, pas de compte. Vous appelez une adresse, la scène apparaît. Rien n'est enregistré : même adresse, même scène. Ce que vous n'écrivez pas garde sa valeur par défaut.</p>
+    <dl id="routes"></dl>
+    <h3>Tous les réglages</h3>
+    <div class="tableau"><table id="table"><thead><tr><th scope="col">Réglage</th><th scope="col">Ce qu'il fait</th><th scope="col">Valeurs</th><th scope="col">Par défaut</th></tr></thead><tbody></tbody></table></div>
+    <h3>Les meubles</h3>
+    <p>Une pièce vide, puis ce que vous voulez dedans : <code>lieu=vide&amp;meubles=table-de-travail:6,6;chaise:5,4.8;chaise:7,4.8;mur-de-post-it:6,0.5</code></p>
+    <p id="types"></p>
+    <h3>Savoir quand la scène est prête</h3>
+    <p>La page envoie un message à la vôtre dès la première image. Pratique pour un fondu.</p>
+    <pre><code>addEventListener('message', (e) =&gt; {
+  if (e.origin === '{{ORIGIN}}' &amp;&amp; e.data.type === 'insuffle:scene') console.log(e.data.etat); // « prete »
+});</code></pre>
+  </section>
+</main>
+<noscript><p class="wrap">Cette page a besoin de JavaScript.</p></noscript>
+<script src="{{BASE}}/client/js/environments.js"></script>
+<script src="{{BASE}}/shared/space.js"></script>
+<script src="{{BASE}}/shared/scene.js"></script>
+<script>window.INSUFFLE = { Space: self.Space, Environments, Scenes: self.Scenes };</script>
+<script type="module" src="{{BASE}}/client/app/scene/composer.js"></script>
+</body>
+</html>

@@ -232,6 +232,12 @@ export class World {
     if (video) { r.tex = new THREE.VideoTexture(video); r.tex.colorSpace = THREE.SRGBColorSpace; r.surf.material.map = r.tex; } else r.surf.material.map = this._idle;
     r.surf.material.needsUpdate = true; r.surf.scale.set(1, 1, 1);
   }
+  // Une image fixe sur un écran : une diapositive, une affiche.
+  setPoster(itemId, canvas) {
+    const r = this.items.get(itemId); if (!r || !r.surf || r.video) return;
+    if (!r.poster) { if (r.tex) r.tex.dispose(); r.poster = r.tex = new THREE.CanvasTexture(canvas); r.tex.colorSpace = THREE.SRGBColorSpace; r.tex.anisotropy = 8; r.surf.material.map = r.tex; r.surf.material.needsUpdate = true; }
+    r.tex.needsUpdate = true;
+  }
   _fitScreens() { // garde les proportions de l'écran partagé
     for (const r of this.items.values()) if (r.video && r.video.videoWidth) {
       const [w, h] = SURFACES.screen, a = r.video.videoWidth / r.video.videoHeight, b = w / h;

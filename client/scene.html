@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Une salle animée · Insuffle Espace</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="{{BASE}}/client/img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{BASE}}/client/css/scene.css">
+<link rel="modulepreload" href="{{BASE}}/client/vendor/three/three.module.min.js">
+<script type="importmap">{"imports":{"three":"{{BASE}}/client/vendor/three/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="vue" role="img" aria-label="Des personnes travaillent ensemble dans une salle en 3D"><canvas id="monde" aria-hidden="true"></canvas><div id="tags" aria-hidden="true"></div><img id="secours" src="{{BASE}}/client/img/apercu.jpg" alt="" hidden></div>
+<script src="{{BASE}}/client/js/environments.js"></script>
+<script src="{{BASE}}/shared/space.js"></script>
+<script src="{{BASE}}/shared/scene.js"></script>
+<script>window.INSUFFLE = { Space: self.Space, Environments, Scenes: self.Scenes };</script>
+<script type="module" src="{{BASE}}/client/app/scene/main.js"></script>
+</body>
+</html>
