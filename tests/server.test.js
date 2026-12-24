@@ -1,6 +1,9 @@
 // Le vrai serveur, sur un port libre, avec de vraies connexions.
 process.env.PORT = '0';
 process.env.INSUFFLE_ADMIN_KEY = 'cle-de-test';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { io: connect } = require('socket.io-client');
 const { iceServers } = require('../server/ice');
 
@@ -83,8 +86,14 @@ describe('Pages et API', () => {
     expect((await fetch(base + '/insuffle-read/api/sessions')).status).toBe(401);
     expect((await fetch(base + '/insuffle-read/api/sessions', { headers: { 'x-admin-key': 'cle-de-test' } })).status).toBe(200);
   });
+  test('relais TURN : lu dans data/relais.json quand rien n\'est réglé, sans jamais donner la clé', () => {
+    const f = path.join(os.tmpdir(), 'relais-' + process.pid + '.json'); fs.writeFileSync(f, JSON.stringify({ urls: ['turn:a:3478?transport=udp'], secret: 'cle-du-relais' }));
+    const l = iceServers({}, 1000000, f), env = iceServers({ TURN_URLS: 'turn:b:3478', TURN_SECRET: 's' }, 1000000, f); fs.writeFileSync(f, '{ abîmé'); const broken = iceServers({}, 1000000, f); fs.rmSync(f);
+    expect(l[1]).toMatchObject({ urls: ['turn:a:3478?transport=udp'], username: '44200' }); expect(JSON.stringify(l)).not.toContain('cle-du-relais');
+    expect(env[1].urls).toEqual(['turn:b:3478']); expect(broken).toHaveLength(1);
+  });
   test('relais TURN : absent par défaut, éphémère avec un secret', () => {
-    expect(iceServers({}).length).toBe(1);
+    expect(iceServers({}, null, '/rien').length).toBe(1);
     const [, turn] = iceServers({ TURN_URLS: 'turn:a:3478, turns:a:5349', TURN_SECRET: 's' }, 1000000);
     expect(turn.urls).toEqual(['turn:a:3478', 'turns:a:5349']);
     expect(turn.username).toBe(String(1000 + 43200));
