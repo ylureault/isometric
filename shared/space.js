@@ -590,7 +590,7 @@
   // les autres, dans leur ordre. Rend ceux qui ont vraiment bougé.
   function shiftMany(board, refs, dx, dy) {
     const moved = [], by = { strokes: new Set(), texts: new Set(), postits: new Set(), images: new Set() };
-    for (const r of refs) if (r && Object.hasOwn(by, String(r.kind))) by[r.kind].add(r.id);
+    for (const r of refs) if (r && Object.prototype.hasOwnProperty.call(by, String(r.kind))) by[r.kind].add(r.id);
     for (const kind of Object.keys(by)) {
       if (!by[kind].size || !board[kind]) continue;
       const rest = [], front = [], top = kind === 'postits' || kind === 'images';

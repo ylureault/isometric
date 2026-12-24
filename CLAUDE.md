@@ -7,7 +7,7 @@ Salle de travail virtuelle en 3D isométrique. Serveur Node.js (Express + Socket
 ```bash
 npm install
 npm start          # http://localhost:3000, code de création : insuffle
-npm test           # 176 tests Jest, doivent rester verts
+npm test           # 177 tests Jest, doivent rester verts
 npm run test:e2e   # parcours réels dans Chromium (Playwright), voir tests/e2e/README.md
 node scripts/apercus.js   # refait les images du site (serveur lancé)
 ```
@@ -19,6 +19,7 @@ node scripts/apercus.js   # refait les images du site (serveur lancé)
 - 1 case = 1 mètre. Dans la 3D, `x` = `x` de la grille et `z` = `y` de la grille.
 - Le serveur décide des droits (`server/realtime.js`). Le client ne fait que les refléter.
 - L'API de scènes (`/scene`, `/api/scene`) est publique et en lecture seule : elle ne doit jamais rien écrire. Ses réglages ont une seule source, `OPTIONS` dans `shared/scene.js`. `/scene` est la seule page affichable dans une iframe d'un autre site.
+- Au téléphone aussi : pas de table d'imports (`importmap`), Three.js s'appelle par son chemin relatif. Le parcours `mobile` doit rester vert.
 - Les pages HTML sont des gabarits : `{{BASE}}` donne une adresse versionnée, ce qui évite tout problème de cache.
 - Textes en français, phrases courtes, vouvoiement, pas de tiret long.
 
@@ -27,7 +28,7 @@ node scripts/apercus.js   # refait les images du site (serveur lancé)
 Il faut un hébergeur qui supporte **Node.js 18+** et les **WebSockets** (VPS, Render, Railway, Fly.io).
 
 1. **Build** : `npm install`. **Démarrage** : `npm start`.
-2. **Variables** : `PORT` (défaut 3000), `PUBLIC_URL` (adresse du site), `CLIENT_ORIGIN` (domaine exact), `INSUFFLE_CREATE_CODE` et `INSUFFLE_ADMIN_KEY` (à changer : les valeurs par défaut sont publiques), `TURN_URLS` + `TURN_SECRET` si un relais existe. Liste complète dans le `README.md`.
+2. **Variables** : `PORT` (défaut 3000), `PUBLIC_URL` (adresse du site), `CLIENT_ORIGIN` (domaine exact), `INSUFFLE_CREATE_CODE` et `INSUFFLE_ADMIN_KEY` (à changer : les valeurs par défaut sont publiques), `TURN_URLS` + `TURN_SECRET` si un relais existe déjà (sinon `scripts/relais-voix.sh DOMAINE` l'installe sur le serveur ; sans relais, pas de voix pour beaucoup de téléphones en 4G ou 5G). Liste complète dans le `README.md`.
 3. **HTTPS obligatoire** : sans lui, ni micro, ni caméra, ni partage d'écran. Sur un VPS, mettre Caddy ou nginx + Let's Encrypt devant, avec les WebSockets activés.
 4. **Persistance** : les salles sont dans `data/rooms/` (ou `DATA_DIR`). Ne jamais effacer ce dossier. Sur un hébergeur cloud, y attacher un disque persistant.
 5. **Vérifier** : `GET /health` répond `{ status: "ok", … }`.

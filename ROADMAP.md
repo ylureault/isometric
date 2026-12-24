@@ -21,11 +21,12 @@
 - Voix placées à gauche ou à droite.
 - Compte rendu en PDF ou en Word.
 - API de scènes : une salle animée sur n'importe quel site, par simple adresse.
+- Téléphone : écran allumé, retour après un appel, sortie des navigateurs d'applications, barre entière.
 
 ## Ensuite
 
 1. **Relais audio et vidéo (SFU).** Aujourd'hui, tout passe directement entre les navigateurs. Au-delà d'une dizaine de personnes qui s'écoutent au même endroit, un relais comme LiveKit soulagerait les connexions.
-2. **Relais TURN en production** pour les réseaux d'entreprise fermés. Le serveur sait déjà le déclarer (`TURN_URLS`, `TURN_SECRET`).
+2. **Relais TURN en production**, pour la 4G, la 5G et les entreprises : le script est prêt (`scripts/relais-voix.sh`), à lancer sur le serveur. Ensuite, le même relais en TLS sur le port 443, pour les réseaux les plus fermés.
 3. **Modèles de salle** : enregistrer son aménagement et le réutiliser.
 
 ## Règles de travail

@@ -1,7 +1,7 @@
 // Les meubles en 3D. Chaque fonction dessine un type autour de l'origine, face
 // avant vers +Z (le sud de la salle) ; la rotation est appliquée au maillage.
 
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { Build, GLOW } from './geo.js';
 import { C, fabricOf, hash } from './palette.js';
 

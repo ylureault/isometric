@@ -6,7 +6,8 @@ import { game, mount, enterWorld } from '../game.js';
 import { LOOKS, DEFAULT_LOOK, randomLook } from '../world/palette.js';
 import { media, openMic, setMicOn, openCam, closeCam, measure, EXPLAIN } from '../media.js';
 import { showVideo } from '../world/overlay.js';
-import { el, fill, local, $ } from '../util.js';
+import { el, fill, local, copy, $ } from '../util.js';
+import { android, chromeLink } from '../device.js';
 import { button, choice, ic, toast } from './kit.js';
 
 export const PARTS = [['skin', 'Peau'], ['hair', 'Cheveux'], ['shirt', 'Haut'], ['pants', 'Bas'], ['shoes', 'Chaussures']];
@@ -48,13 +49,13 @@ export async function lobby(roomId, info) {
   };
 
   /* ---- Formulaire ---- */
-  const meter = el('i.meter'), name = el('input', { type: 'text', value: old.pseudo || '', placeholder: 'Votre prénom', maxLength: 30, autocomplete: 'given-name', required: true, 'aria-label': 'Votre prénom' });
+  const meter = el('i.meter'), name = el('input', { type: 'text', value: old.pseudo || '', placeholder: 'Votre prénom', maxLength: 30, autocomplete: 'given-name', enterKeyHint: 'go', required: true, 'aria-label': 'Votre prénom' });
   const pass = el('input', { type: 'password', placeholder: 'Mot de passe de la salle', autocomplete: 'off', 'aria-label': 'Mot de passe de la salle' }), passRow = el('label.field', { hidden: true }, el('span', {}, 'Mot de passe'), pass);
   const cam = el('video', { muted: true, autoplay: true, playsInline: true });
   let micOn = old.mic !== false, camOn = !!old.cam;
   const micB = el('button.av', { type: 'button', onclick: async () => { if (media.mic) { micOn = !micOn; } else { micOn = true; await openMic(); } sync(); } });
   const camB = el('button.av', { type: 'button', onclick: async () => { camOn = !camOn; if (camOn) camOn = await openCam(); else closeCam(); sync(); } });
-  const note = el('p.note'), err = el('p.err', { role: 'alert', hidden: true }), enter = button('Entrer dans la salle', { class: 'primary big', type: 'submit' });
+  const note = el('p.note'), out = el('div.out-app', { hidden: true }), err = el('p.err', { role: 'alert', hidden: true }), enter = button('Entrer dans la salle', { class: 'primary big', type: 'submit' });
   let stream = null;
   const sync = () => {
     const ok = !!media.mic, on = ok && micOn; setMicOn(on);
@@ -64,6 +65,10 @@ export async function lobby(roomId, info) {
     cam.hidden = !media.cam; showVideo(cam, media.cam ? stream : null);
     note.textContent = media.micError ? EXPLAIN.mic[media.micError] + ' Vous pouvez entrer sans : vous entendrez les autres.' : media.camError && camOn ? EXPLAIN.cam[media.camError] : on ? 'Parlez : la barre doit bouger.' : '';
     note.classList.toggle('warn', !!media.micError);
+    if (out.hidden === (media.micError === 'inapp')) { // dans une autre application : la sortie est à portée de pouce
+      out.hidden = media.micError !== 'inapp'; const url = location.origin + '/r/' + encodeURIComponent(roomId);
+      fill(out, android ? el('a.btn', { href: chromeLink(url) }, 'Ouvrir dans Chrome') : button('Copier le lien de la salle', { onclick: async () => { if (await copy(url)) toast('Lien copié. Ouvrez Safari, puis collez-le dans la barre d\'adresse.', { icon: 'check', time: 9000 }); } }, 'link'));
+    }
   };
   const offs = [bus.on('media', sync), off];
   const editor = lookEditor(look, (l) => { a.setLook(l); saveLook(l); });
@@ -71,9 +76,9 @@ export async function lobby(roomId, info) {
     el('a.lobby-back', { href: '/', title: 'Retour à l\'accueil' }, ic('undo', 16), 'Accueil'),
     el('div.lobby-head', {}, el('h1', {}, info.name), el('p', {}, info.closed ? 'Cette salle est fermée.' : info.participantCount ? (info.participantCount > 1 ? info.participantCount + ' personnes sont déjà là.' : 'Une personne est déjà là.') : 'Personne pour l\'instant. Vous ouvrez le bal.'), holdsRoom(roomId) ? el('p.host', {}, ic('crown', 14), 'Vous entrez pour animer.') : null),
     el('label.field', {}, el('span', {}, 'Comment vous appelle-t-on ?'), name), passRow,
-    el('div.avs', {}, micB, camB), cam, note,
+    el('div.avs', {}, micB, camB), cam, note, out,
     el('details', { open: !local.json('insuffle_avatar', null) && innerWidth > 860 }, el('summary', {}, el('span', {}, 'Votre personnage'), el('button.link', { type: 'button', onclick: (e) => { e.preventDefault(); editor.random(); a.play('jump'); } }, 'Au hasard')), editor),
-    err, enter);
+    el('div.lobby-go', {}, err, enter));
   const root = el('div.lobby-wrap', {}, form); $('#ui').append(root);
   if (!name.value && innerWidth > 860) name.focus();
   sync(); openMic(); if (camOn) openCam().then((ok) => { camOn = ok; sync(); });

@@ -1,7 +1,7 @@
 // Ce qui se pose au sol sans être du mobilier : ombres de contact, taches de
 // soleil, flaques de lumière des lampes, ombre portée de la maquette.
 
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three/three.module.min.js';
 
 const { Space, Environments } = window.INSUFFLE;
 const DEFS = Environments.furnitureTypes;

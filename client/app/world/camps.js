@@ -1,7 +1,7 @@
 // Débat mouvant, côté sol : deux ou trois camps teintés, des lignes de terrain,
 // et le compte peint en grand là où aucun meuble ne le cache.
 
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { damp } from '../util.js';
 
 export const CAMP_COLORS = { left: '#3f74ff', middle: '#ffde59', right: '#ff7a45' };

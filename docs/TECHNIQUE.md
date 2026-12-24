@@ -62,7 +62,7 @@ server/
   scenes.js         l'API de scènes : /scene, /api/scene, /scene/composer
   persistence.js    lecture et écriture des salles sur le disque
   dashboard.js      page de suivi /insuffle-read
-  ice.js            serveurs STUN et TURN donnés aux navigateurs
+  ice.js            serveurs STUN et TURN donnés aux navigateurs (variables, sinon data/relais.json)
 shared/
   constants.js      limites et valeurs par défaut
   space.js          audition, collisions, chemins, groupes, emprise des meubles, camps du débat
@@ -78,6 +78,7 @@ client/
     net.js          connexion, retour après coupure, réception
     game.js         boucle de jeu : souris, clavier, marche, qui entend qui
     rtc.js          liaisons WebRTC    media.js    micro, caméra, écran
+    phone.js        écran allumé et retour sur la page    device.js  sur quel appareil on est
     sound.js        petits sons        tag.js      gendarmes et voleurs
     board-paint.js  dessin d'un tableau, et les modèles
     export/         compte rendu PDF et Word, fabriqués dans le navigateur
@@ -88,6 +89,7 @@ client/
   vendor/           Three.js et pdf.js, copiés tels quels. pdf.js ne se charge que si on dépose un PDF.
 scripts/
   mise-en-ligne.sh  mise à jour du serveur, avec retour arrière
+  relais-voix.sh    installe le relais des voix (coturn)
   apercus.js        refait les images du site
 tests/              Jest à la racine, parcours Playwright dans tests/e2e
 ```
@@ -175,14 +177,30 @@ Le même fichier gère les corps (rayon de 25 cm), les collisions, les portes (1
 
 ### Relais TURN
 
-Deux navigateurs se trouvent grâce à STUN. Derrière un pare-feu d'entreprise strict, ça ne suffit pas : il faut un relais, comme [coturn](https://github.com/coturn/coturn).
+Deux navigateurs se trouvent grâce à STUN. En 4G, en 5G ou derrière un pare-feu d'entreprise, ça ne suffit souvent pas : on entre, on voit tout le monde, mais on n'entend personne. Il faut alors un relais, [coturn](https://github.com/coturn/coturn). **À installer dès que des personnes viennent au téléphone.**
+
+Sur le serveur, dans le dossier de l'application :
+
+```bash
+bash scripts/relais-voix.sh votre-domaine.fr
+```
+
+Le script installe coturn, écrit `/etc/turnserver.conf`, ouvre les ports si `ufw` est actif, et range l'adresse et la clé dans `data/relais.json`. Le site lit ce fichier à chaque demande : rien à redémarrer. Un relais déjà réglé autrement n'est jamais modifié. Le relais refuse l'accès aux adresses internes. Ports à ouvrir chez l'hébergeur s'il a son propre pare-feu : 3478 (TCP et UDP), 49160 à 51160 (UDP).
+
+Pour vérifier : `/api/ice` doit donner une adresse en `turn:`.
+
+Avec un relais installé ailleurs, passez par les variables, qui l'emportent sur le fichier :
 
 ```bash
 TURN_URLS=turn:turn.exemple.fr:3478,turns:turn.exemple.fr:5349
 TURN_SECRET=le-secret-de-coturn        # option use-auth-secret
 ```
 
-Le serveur fabrique alors des identifiants valables 12 heures. Si vous animez dans de grands groupes, c'est le premier ajout à faire.
+Dans les deux cas, le serveur fabrique des identifiants valables 12 heures et ne donne jamais la clé.
+
+### Au téléphone
+
+Un téléphone coupe tout quand l'écran s'éteint ou qu'on change d'application. `phone.js` garde l'écran allumé (`wakeLock`) et, au retour sur la page, rouvre la connexion, relance le son, refait les liaisons tombées et reprend le micro si le téléphone l'a gardé. `device.js` reconnaît l'appareil, uniquement pour donner la bonne marche à suivre : autoriser le micro, ou sortir du navigateur caché d'une application comme LinkedIn, qui n'a pas droit au micro.
 
 ## 6. Déplacements
 
@@ -206,7 +224,9 @@ Three.js, WebGL 2, caméra isométrique. Tous les meubles et les personnages son
 - `ground.js` : l'ombre au pied des objets, peinte une fois dans une texture, et les flaques de lumière.
 - `overlay.js` : prénoms, visages et réactions au-dessus des têtes, en HTML.
 
-La qualité **Automatique** mesure le temps par image et allège si besoin. Une machine sans carte graphique démarre directement en léger. Sans WebGL 2, la page d'accueil reste lisible et la salle explique le problème.
+La qualité **Automatique** mesure le temps par image et allège si besoin. Une machine sans carte graphique démarre directement en léger. Sans WebGL 2, la page d'accueil reste lisible et la salle explique le problème. Si le téléphone vide la carte graphique en arrière-plan, les reflets sont recalculés au retour.
+
+Les modules appellent Three.js par son chemin relatif, sans table d'imports : les iPhone d'avant iOS 16.4 ne la comprennent pas. Un petit script en tête de `room.html` prévient si la salle n'arrive pas à démarrer.
 
 ## 8. Rôles et droits
 
@@ -386,7 +406,7 @@ Il faut Node.js 18 ou plus, les WebSockets, **HTTPS** (sans lui, ni micro ni cam
 | `INSUFFLE_CREATE_CODE` | `insuffle` | Code pour ouvrir une salle. **À changer** |
 | `INSUFFLE_ADMIN_KEY` | `insuffle-read` | Clé de la page de suivi. **À changer** |
 | `STUN_URLS` | serveurs de Google | Serveurs STUN |
-| `TURN_URLS` | | Relais TURN |
+| `TURN_URLS` | `data/relais.json` | Relais TURN |
 | `TURN_SECRET` | | Secret du relais, identifiants de 12 h |
 | `TURN_USERNAME`, `TURN_CREDENTIAL` | | Ou identifiants fixes |
 | `NODE_ENV` | | `production` active les avertissements, `development` recharge les pages |
@@ -452,8 +472,8 @@ Vérifiez ensuite que `/health` affiche la bonne `version`. Les personnes en sal
 ## 16. Tester
 
 ```bash
-npm test                          # 176 tests : règles d'espace, salles, séance, scènes, serveur
-npm run test:e2e                  # 16 parcours réels dans Chromium
+npm test                          # 177 tests : règles d'espace, salles, séance, scènes, serveur
+npm run test:e2e                  # 17 parcours réels dans Chromium
 npm run test:e2e -- voix ecran    # seulement ceux-là
 ```
 

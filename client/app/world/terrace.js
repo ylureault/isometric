@@ -2,7 +2,7 @@
 // est ici est du décor, hors de portée des pas. Le mobilier, lui, est du vrai
 // mobilier : il se déplace comme le reste.
 
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { Build, GLOW } from './geo.js';
 import { C } from './palette.js';
 import { solid } from './materials.js';

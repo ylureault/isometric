@@ -21,7 +21,6 @@
 <link rel="stylesheet" href="{{BASE}}/client/css/base.css">
 <link rel="stylesheet" href="{{BASE}}/client/css/room.css">
 <link rel="modulepreload" href="{{BASE}}/client/vendor/three/three.module.min.js">
-<script type="importmap">{"imports":{"three":"{{BASE}}/client/vendor/three/three.module.min.js"}}</script>
 </head>
 <body class="room">
 <canvas id="world" aria-label="La salle en 3D"></canvas>
@@ -35,6 +34,17 @@
 <script src="{{BASE}}/shared/constants.js"></script>
 <script src="{{BASE}}/shared/space.js"></script>
 <script>window.INSUFFLE = { Space: self.Space, Environments, CONSTANTS };</script>
-<script type="module" src="{{BASE}}/client/app/main.js"></script>
+<script>
+// Si la salle ne démarre pas, on le dit : jamais de logo qui tourne sans fin.
+// Écrit pour les vieux navigateurs, justement ceux qui en ont besoin.
+(function () {
+  var s = document.getElementById('splash'), p;
+  function say(t) { if (window.INSUFFLE.booted || !s.parentNode) return; if (!p) { p = document.createElement('p'); s.appendChild(p); var b = document.createElement('button'); b.className = 'btn primary'; b.type = 'button'; b.appendChild(document.createTextNode('Réessayer')); b.onclick = function () { location.reload(); }; s.appendChild(b); } p.textContent = t; }
+  window.INSUFFLE.late = say;
+  if (!('noModule' in document.createElement('script'))) say('Ce navigateur est trop ancien pour la 3D. Mettez votre téléphone ou votre navigateur à jour, puis revenez.');
+  setTimeout(function () { say('Ça charge encore. Votre connexion est peut-être lente.'); }, 15000);
+}());
+</script>
+<script type="module" src="{{BASE}}/client/app/main.js" onerror="INSUFFLE.late('La salle ne s\'est pas chargée. Vérifiez votre connexion, ou mettez votre navigateur à jour.')"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // Assembleur de formes : tout un meuble devient un seul maillage coloré par
 // sommet, donc un seul appel de rendu.
 
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three/three.module.min.js';
 
 // Finition d'une couleur : [rugosité, métal]. Tout ce qui n'est pas listé est mat satiné.
 export const FINISH = new Map();

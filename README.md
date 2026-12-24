@@ -131,7 +131,7 @@ Un hébergeur Node.js avec WebSockets, en HTTPS (sans HTTPS, pas de micro). Le d
 | `INSUFFLE_CREATE_CODE` | `insuffle` | Code demandé pour ouvrir une salle. **À changer en ligne** |
 | `INSUFFLE_ADMIN_KEY` | `insuffle-read` | Clé de la page de suivi. **À changer en ligne** |
 | `STUN_URLS` | serveurs publics de Google | Serveurs STUN, séparés par des virgules |
-| `TURN_URLS` | | Relais TURN, conseillé pour les réseaux d'entreprise |
+| `TURN_URLS` | `data/relais.json` | Relais TURN, nécessaire en 4G, en 5G et dans certaines entreprises |
 | `TURN_SECRET` | | Secret du relais (identifiants éphémères) |
 | `TURN_USERNAME`, `TURN_CREDENTIAL` | | Ou identifiants fixes |
 
@@ -161,7 +161,7 @@ npm run test:e2e -- voix ecran        # seulement ceux-là
 ## Limites connues
 
 - 50 personnes par salle. Voix, caméra et écran étant directs, l'envoi d'un écran grandit avec le nombre de spectateurs.
-- Derrière certains pare-feu d'entreprise, la voix a besoin d'un relais TURN.
+- En 4G, en 5G et derrière certains pare-feu, la voix a besoin d'un relais : `bash scripts/relais-voix.sh votre-domaine.fr` l'installe.
 - La salle demande WebGL 2, présent dans les navigateurs récents. Sur une petite machine, choisissez la qualité légère dans les réglages.
 
 ## Licence

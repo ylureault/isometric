@@ -86,6 +86,10 @@ Si la salle a un mot de passe, il n'est pas dans le lien. Donnez-le à part.
 
 La prochaine fois, le navigateur se souvient de son prénom, de son personnage et de sa place dans la salle.
 
+**Depuis un téléphone**, c'est pareil : on touche le sol pour marcher, on parle, on réagit, on écrit. L'écran reste allumé tant qu'on est dans la salle. Après un appel ou un passage dans une autre application, le son et le micro reviennent seuls. « Quitter la salle » est dans le menu **Plus**.
+
+**Ouvrez le lien dans Safari ou Chrome.** Une application comme LinkedIn ou Instagram ouvre les liens chez elle, sans droit au micro. Le hall le signale et propose la sortie : « Ouvrir dans Chrome » sur Android, « Copier le lien de la salle » sur iPhone.
+
 ## 4. Se déplacer
 
 <img src="../client/img/scenes/approche.jpg" alt="Deux personnages proches, entourés d'un cercle de parole" width="620">
@@ -448,7 +452,7 @@ Regardez le bandeau en haut : êtes-vous à portée ? Le micro est-il barré ? D
 Cliquez une fois dans la page : certains navigateurs retiennent le son avant le premier clic. Vérifiez la sortie audio et le volume des voix. Regardez aussi si un mur ne vous sépare pas : une salle de réunion et la terrasse gardent les voix pour elles.
 
 **« La voix ne passe pas avec… »**
-C'est souvent le réseau d'une des deux personnes, surtout derrière un pare-feu d'entreprise. Essayez en partage de connexion depuis son téléphone. Si le cas revient, il faut un relais TURN sur le serveur (voir [TECHNIQUE.md](TECHNIQUE.md#relais-turn)).
+C'est le réseau d'une des deux personnes : la 4G, la 5G et les pare-feu d'entreprise interdisent souvent la liaison directe. Essayez en Wi-Fi. Pour régler la question une fois pour toutes, installez le relais des voix sur le serveur (voir [TECHNIQUE.md](TECHNIQUE.md#relais-turn)).
 
 **Il y a de l'écho.**
 Deux personnes dans la même pièce, chacune sur son ordinateur. Un casque règle le problème. Sinon, une seule garde le son.
@@ -457,7 +461,10 @@ Deux personnes dans la même pièce, chacune sur son ordinateur. Un casque règl
 Réglages, puis Image, puis Légère. Fermez les onglets inutiles. Coupez la caméra si vous êtes nombreux au même endroit.
 
 **Le navigateur refuse le micro.**
-Cliquez sur le cadenas à gauche de l'adresse, autorisez le micro, rechargez. Sur Mac, vérifiez aussi Réglages Système, Confidentialité, Microphone.
+Cliquez sur le cadenas à gauche de l'adresse, autorisez le micro, rechargez. Sur Mac, vérifiez aussi Réglages Système, Confidentialité, Microphone. Sur iPhone : l'icône à gauche de l'adresse, puis « Réglages du site web ». Sur Android : la même icône, puis « Autorisations ».
+
+**Au téléphone, la salle ne s'ouvre pas.**
+Mettez le téléphone à jour : il faut iOS 15 ou plus sur iPhone, et un Chrome récent sur Android. Si la page n'arrive pas à démarrer, elle le dit et propose de réessayer.
 
 **« La salle est ouverte ailleurs ».**
 Vous êtes entré depuis un autre onglet. Une même personne n'est dans la salle qu'une fois. « Reprendre ici » vous ramène dans cet onglet.

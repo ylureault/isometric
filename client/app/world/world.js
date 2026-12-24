@@ -2,7 +2,7 @@
 // surfaces vivantes (tableaux, écrans), sélection à la souris.
 // Il ne connaît ni le réseau ni l'interface : on lui dit quoi montrer.
 
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { furnitureGeometry, SURFACES } from './furniture.js';
 import { Camps } from './camps.js';
 import { Room, zoneMesh, glassRoom, Bubble, ZONE_COLORS, DEFS } from './room.js';
@@ -63,6 +63,9 @@ export class World {
     this.theme = themeOf('jour');
     this.resize();
     this._idle = this._idleScreen();
+    // Un téléphone peut vider la carte graphique en arrière-plan. Three.js remet formes et
+    // images ; les reflets, calculés sur la carte, sont à refaire.
+    canvas.addEventListener('webglcontextrestored', () => { this._env = this.envRT = null; if (this.cfg) this.setRoom(this.cfg); });
   }
 
   /* ================= Salle ================= */

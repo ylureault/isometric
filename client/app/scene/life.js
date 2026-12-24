@@ -36,13 +36,24 @@ export class Life {
   }
   step(p, dt) {
     if (!p.path) { p.speed = Math.max(0, p.speed - dt * 12); return; }
-    let q = p.path[0], d = far(q, p); while (d < 0.09) { p.path.shift(); if (!p.path.length) { p.path = null; const f = p.then; p.then = null; if (f) f(); return; } q = p.path[0]; d = far(q, p); }
+    let q = p.path[0], d = far(q, p); while (d < 0.09) { p.path.shift(); if (!p.path.length) return this.arrive(p); q = p.path[0]; d = far(q, p); }
+    // Avancer, c'est se rapprocher du but. Bouger ne suffit pas : quelqu'un debout sur
+    // le point d'arrivée nous repousserait sans fin. Au bout d'un instant on se faufile,
+    // et si ça ne suffit pas on refait son chemin depuis là où l'on est.
+    if (p.goal !== q || d < p.best - 0.04) { if (p.goal !== q) p.held = 0; p.goal = q; p.best = d; p.wait = 0; } else p.wait += dt;
+    if (p.wait > 0.6) p.held = 1; if (p.wait > 2.5) return this.reroute(p);
     p.speed = Math.min((q.loose ? 1 : 1.55) * (0.75 + this.k * 0.25), p.speed + dt * 6); const m = Math.min(d, p.speed * dt); p.dx = (q.x - p.x) / d; p.dy = (q.y - p.y) / d; let nx = p.x + p.dx * m, ny = p.y + p.dy * m;
     if (!q.loose) { // on contourne les gens qu'on croise, sans jamais s'arrêter
-      for (const o of this.people) if (o !== p && !o.sit) { const e = Math.hypot(nx - o.x, ny - o.y); if (e < 0.55 && e > 0.01) { const f = (0.55 - e) * 0.35; nx += (nx - o.x) / e * f + (-(ny - o.y) / e) * f * 0.6; ny += (ny - o.y) / e * f + ((nx - o.x) / e) * f * 0.6; } }
-      const r = this.s.resolve(nx, ny); p.stuck = Math.hypot(r.x - p.x, r.y - p.y) < m * 0.25 ? (p.stuck || 0) + dt : 0; nx = r.x; ny = r.y; if (p.stuck > 1.2) { p.stuck = 0; p.path.shift(); if (!p.path.length) { p.path = null; const f = p.then; p.then = null; if (f) f(); } }
+      let ux = 0, uy = 0; if (!p.held) for (const o of this.people) if (o !== p && !o.sit) { const e = Math.hypot(nx - o.x, ny - o.y); if (e < 0.55 && e > 0.01) { const f = (0.55 - e) * 0.35, ex = (nx - o.x) / e, ey = (ny - o.y) / e; ux += (ex - ey * 0.6) * f; uy += (ey + ex * 0.6) * f; } }
+      const u = Math.hypot(ux, uy), k = u > 2 * dt ? 2 * dt / u : 1; nx += ux * k; ny += uy * k; // à plusieurs, les poussées s'ajoutent : jamais de bond
+      const r = this.s.resolve(nx, ny); nx = r.x; ny = r.y;
     }
     p.x = nx; p.y = ny;
+  }
+  arrive(p) { p.path = p.goal = null; const f = p.then; p.then = null; if (f) f(); }
+  reroute(p) {
+    p.goal = null; const firm = p.path.filter((q) => !q.loose), end = firm[firm.length - 1], last = p.path[p.path.length - 1], tail = last.loose && last !== end ? [last] : [], path = end && this.s.findPath(p.x, p.y, end.x, end.y);
+    if (path && path.length) p.path = path.map((q) => ({ x: q.x, y: q.y })).concat(tail); else { p.x = last.x; p.y = last.y; this.arrive(p); }
   }
   // Une place debout autour d'un poste, pour qui vient en visite.
   beside(q, p) {

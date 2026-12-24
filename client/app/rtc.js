@@ -10,6 +10,7 @@ import { S, bus } from './state.js';
 import { emit, net } from './net.js';
 import { media, audioContext } from './media.js';
 import { uid, local } from './util.js';
+import { phone } from './device.js';
 
 const KINDS = ['mic', 'cam', 'screen', 'screenAudio'];
 const TYPE = { mic: 'audio', cam: 'video', screen: 'video', screenAudio: 'audio' };
@@ -27,14 +28,14 @@ async function iceServers() {
 // Chaque voix passe par un réglage gauche-droite. Mais le son traité ainsi
 // n'est pas toujours vu par l'anti-écho du navigateur : par défaut, on ne le
 // fait que là où c'est sûr. La personne peut choisir dans ses réglages.
-const ua = navigator.userAgent, phone = /Android|iPhone|iPad|Mobile/i.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+const ua = navigator.userAgent;
 const safe = !phone && (navigator.userAgentData ? navigator.userAgentData.brands.some((b) => b.brand === 'Google Chrome') : /Firefox\//.test(ua) || (/Safari\//.test(ua) && !/Chrom/.test(ua)));
 let sink = local.get('insuffle_out') || '', ctx = null, deaf = false;
 export const spatial = () => (S.settings.spatial === null || S.settings.spatial === undefined ? safe : !!S.settings.spatial);
 function room() { // le contexte audio, s'il peut vraiment servir maintenant
   if (!spatial() || deaf) return null;
   if (!ctx) { try { ctx = audioContext(); ctx.addEventListener('statechange', rewire); if (sink && ctx.setSinkId) ctx.setSinkId(sink).catch(() => {}); } catch (e) { return null; } }
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
   return ctx.state === 'running' && ctx.createStereoPanner && (!sink || ctx.setSinkId) ? ctx : null;
 }
 const listen = {};
@@ -164,6 +165,10 @@ class Peer {
 let blocked = false;
 function play(a) { const p = a.play(); if (p) p.catch((e) => { if (e.name === 'NotAllowedError' && !blocked) { blocked = true; bus.emit('audio-blocked'); } }); }
 export function unblock() { blocked = false; if (spatial()) room(); for (const p of peers.values()) { play(p.audio); play(p.audio2); } }
+// Au retour sur la page : le son repart, et une liaison tombée est refaite sans attendre.
+export function wake() { unblock(); for (const p of peers.values()) if (p.pc && ['disconnected', 'failed'].includes(p.pc.connectionState)) { clearTimeout(p.timer); p.tries = 0; p.revive(); } }
+// Une balise audio mise en pause par le téléphone repart au premier geste.
+export function unlock() { for (const p of peers.values()) for (const a of [p.audio, p.audio2]) if (a.paused && a.srcObject) play(a); }
 export function setOutput(id) { sink = id || ''; if (ctx && ctx.setSinkId) ctx.setSinkId(sink).catch(() => {}); rewire(); for (const p of peers.values()) for (const a of [p.audio, p.audio2]) if (a.setSinkId) a.setSinkId(id || '').catch(() => {}); }
 
 /* ---- Interface ---- */

@@ -1,6 +1,6 @@
 // Effets : confettis, nuage d'arrivée, marqueur de destination, projecteur.
 
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three/three.module.min.js';
 
 const N = 260;
 export class Fx {

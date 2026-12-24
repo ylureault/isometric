@@ -1,7 +1,7 @@
 // Personnage 3D articulé. Un seul maillage à os rigides : un personnage = un
 // appel de rendu, donc une salle pleine reste fluide.
 
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { Build } from './geo.js';
 import { DEFAULT_LOOK, hash } from './palette.js';
 import { solid } from './materials.js';

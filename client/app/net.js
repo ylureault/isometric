@@ -68,6 +68,8 @@ export function join(roomId, data) {
 }
 export function setLook(look) { if (joinData) Object.assign(joinData, look); }
 export function leave() { joined = false; if (socket) { socket.emit('leave-room', {}); socket.disconnect(); } }
+// Au retour sur la page : on n'attend pas la prochaine tentative.
+export function wake() { if (joined && socket && !socket.connected) socket.connect(); }
 export function resume() { joined = false; return enter(); }
 
 const FIELDS = [ // événement → champ de la personne

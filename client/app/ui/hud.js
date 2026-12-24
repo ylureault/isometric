@@ -3,9 +3,10 @@
 import { S, bus, person, everyone, saveSettings } from '../state.js';
 import { emit, ask, leave, setLook, resume, holdsRoom } from '../net.js';
 import { game, recenter, interact, react, setStatus, REACTIONS, STATUSES, follow, stand, fx, goToPerson, places, visit } from '../game.js';
-import { media, setMicOn, openMic, openCam, closeCam, devices, closeAll, EXPLAIN } from '../media.js';
+import { canShare, media, setMicOn, openMic, openCam, closeCam, devices, closeAll, EXPLAIN } from '../media.js';
 import * as rtc from '../rtc.js';
 import { play } from '../sound.js';
+import { phone } from '../device.js';
 import { Minimap } from '../world/minimap.js';
 import { camOf, showVideo } from '../world/overlay.js';
 import { el, fill, $, local, names, plural, isTyping, download } from '../util.js';
@@ -117,9 +118,9 @@ export function mountHud() {
     el('div.grp', {}, act('react', 'smile', 'Réagir', reactMenu), act('hand', 'hand', 'Main', () => emit('toggle-hand'))),
     el('div.grp', {}, act('chat', 'chat', 'Messages', () => panel.toggle('chat')), act('people', 'people', 'Personnes', () => panel.toggle('people')), act('animate', 'bolt', 'Animer', () => (['animate', 'session', 'room'].includes(panel.cur) ? panel.close() : panel.show('animate'))), act('build', 'build', 'Aménager', () => bus.emit('build'))),
     el('div.grp', {}, act('more', 'more', 'Plus', moreMenu), act('leave', 'leave', 'Quitter', quit, { class: 'leave' })));
-  hud.append(dock); B.chat.append(badge);
+  hud.append(dock); B.chat.append(badge); if (!canShare()) B.screen.hidden = true; // aucun téléphone ne sait montrer son écran depuis une page
   function reactMenu(b) { const st = S.me.status || ''; menu(b, [el('div.reacts', {}, REACTIONS.map(([e, , t], i) => el('button', { type: 'button', title: t + ' (' + (i + 1) + ')', onclick: () => react(e) }, e)), el('button', { type: 'button', title: 'Danser (7)', onclick: () => react('🕺') }, '🕺')), el('div.menu-title', {}, 'Votre statut'), ...STATUSES.map(([s, t]) => item(s || '🙂', t, () => setStatus(s), { on: st === s }))], { up: true }); }
-  function moreMenu(b) { const pl = !!game.world.cam.tplan; menu(b, [item('gallery', faces.mode === 'gallery' ? 'Quitter la galerie' : 'Voir tous les visages', () => faces.toggle(), { hint: 'G' }), item(pl ? 'cube' : 'plan', pl ? 'Vue en volume' : 'Vue de dessus', togglePlan, { hint: 'V' }), item('full', document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran', full, { hint: 'F' }), item('share', 'Inviter du monde', invite), el('hr'), ...(places().length > 1 ? [el('div.menu-title', {}, 'Aller'), ...places().filter((p) => !p.me).map((p) => item(PLACE[p.kind], p.name, () => visit(p.id), { hint: p.n || '' })), el('hr')] : []), item('settings', 'Réglages', () => panel.show('settings')), item('help', 'Raccourcis clavier', keysHelp, { hint: '?' })], { up: true, align: 'end' }); }
+  function moreMenu(b) { const pl = !!game.world.cam.tplan; menu(b, [item('gallery', faces.mode === 'gallery' ? 'Quitter la galerie' : 'Voir tous les visages', () => faces.toggle(), { hint: 'G' }), item(pl ? 'cube' : 'plan', pl ? 'Vue en volume' : 'Vue de dessus', togglePlan, { hint: 'V' }), item('full', document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran', full, { hint: 'F' }), item('share', 'Inviter du monde', invite), el('hr'), ...(places().length > 1 ? [el('div.menu-title', {}, 'Aller'), ...places().filter((p) => !p.me).map((p) => item(PLACE[p.kind], p.name, () => visit(p.id), { hint: p.n || '' })), el('hr')] : []), item('settings', 'Réglages', () => panel.show('settings')), phone ? null : item('help', 'Raccourcis clavier', keysHelp, { hint: '?' }), B.leave.offsetParent ? null : item('leave', 'Quitter la salle', quit)], { up: true, align: 'end' }); }
   const full = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); };
   const togglePlan = () => { const on = !game.world.cam.tplan; game.world.setPlan(on); if (on) game.world.cam.tview = Math.min(S.room.gridSize * 1.14, 22); cam(); };
   async function quit() { if (await confirm({ title: 'Quitter la salle ?', text: 'Tout est gardé. Vous pourrez revenir avec le même lien.', yes: 'Quitter' })) { leave(); closeAll(); location.href = '/'; } }

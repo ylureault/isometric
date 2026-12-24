@@ -11,6 +11,7 @@ import { toast } from './ui/kit.js';
 import { media } from './media.js';
 import { net, emit, ask } from './net.js';
 import * as rtc from './rtc.js';
+import { mountPhone } from './phone.js';
 
 const id = decodeURIComponent((location.pathname.match(/\/r\/([^/]+)/) || [])[1] || new URLSearchParams(location.search).get('room') || '');
 const splash = $('#splash');
@@ -34,6 +35,7 @@ async function find() {
 }
 
 async function start() {
+  window.INSUFFLE.booted = true; // le garde-fou de la page peut se taire
   if (!id) { location.replace('/'); return; }
   if (!supported()) { stop('Ce navigateur ne peut pas afficher la salle', 'La 3D (WebGL 2) y est absente ou désactivée. Essayez avec une version récente de Chrome, Edge, Firefox ou Safari.'); return; }
   const info = await find();
@@ -49,6 +51,7 @@ async function start() {
   const hud = mountHud();
   bus.emit('joined'); bus.emit('context', game.context);
   bus.on('rejoined', reenter);
+  mountPhone();
   remember();
   bus.on('room', remember);
   const first = !local.get('insuffle_vu'); local.set('insuffle_vu', '1');

@@ -1,6 +1,6 @@
 // La salle elle-même : sol, murs, espaces de parole dessinés au sol, salles vitrées.
 
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { Build, GLOW } from './geo.js';
 import { C, WOOD } from './palette.js';
 import { solid } from './materials.js';

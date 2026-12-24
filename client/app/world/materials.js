@@ -1,7 +1,7 @@
 // Les matières. Chaque sommet porte sa couleur et sa finition (rugosité, métal) :
 // bois, tissu, métal et peau vivent dans le même maillage et le même matériau.
 
-import * as THREE from 'three';
+import * as THREE from '../../vendor/three/three.module.min.js';
 
 const uniforms = { rim: { value: new THREE.Color('#ffffff') }, rimK: { value: 0.3 } };
 

@@ -2,6 +2,7 @@
 
 import { S, bus, saveSettings } from './state.js';
 import { local } from './util.js';
+import { ios, android, inApp } from './device.js';
 
 const AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 export const media = { mic: null, cam: null, screen: null, micError: null, camError: null, level: 0, speaking: false };
@@ -9,27 +10,28 @@ export const media = { mic: null, cam: null, screen: null, micError: null, camEr
 let ctx = null, analyser = null, source = null, data = null, noise = 0.004, hold = 0;
 export function audioContext() {
   if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ctx = new A(); }
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); // « interrupted » sur iPhone, après un appel
   return ctx;
 }
 
-const reason = (e) => (e.name === 'NotAllowedError' || e.name === 'SecurityError' ? 'denied' : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'missing' : e.name === 'NotReadableError' ? 'busy' : 'error');
+const reason = (e) => (inApp && e.name !== 'NotFoundError' && e.name !== 'NotReadableError' ? 'inapp' : e.name === 'NotAllowedError' || e.name === 'SecurityError' ? 'denied' : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'missing' : e.name === 'NotReadableError' ? 'busy' : 'error');
+const site = (what) => (ios ? 'Touchez l\'icône à gauche de l\'adresse, puis « Réglages du site web », et autorisez ' : android ? 'Touchez l\'icône à gauche de l\'adresse, puis « Autorisations », et activez ' : 'Cliquez sur le cadenas à gauche de l\'adresse du site, et autorisez ') + what;
 export const EXPLAIN = {
-  mic: { denied: 'Le micro est bloqué. Cliquez sur le cadenas à gauche de l\'adresse du site, autorisez le micro, puis réessayez.', missing: 'Aucun micro détecté. Branchez-en un : il sera reconnu tout seul.', busy: 'Une autre application occupe le micro. Fermez-la puis réessayez.', error: 'Le micro ne répond pas.', insecure: 'Le micro ne fonctionne qu\'en HTTPS.' },
-  cam: { denied: 'La caméra est bloquée. Cliquez sur le cadenas à gauche de l\'adresse du site pour l\'autoriser.', missing: 'Aucune caméra détectée.', busy: 'Une autre application occupe la caméra.', error: 'La caméra ne répond pas.', insecure: 'La caméra ne fonctionne qu\'en HTTPS.' },
+  mic: { denied: 'Le micro est bloqué. ' + site('le micro') + '. Puis réessayez.', inapp: 'Vous êtes dans le navigateur d\'une autre application, qui n\'a pas droit au micro. Ouvrez la salle dans ' + (ios ? 'Safari' : 'Chrome') + '.', missing: 'Aucun micro détecté. Branchez-en un : il sera reconnu tout seul.', busy: 'Une autre application occupe le micro. Fermez-la puis réessayez.', error: 'Le micro ne répond pas.', insecure: 'Le micro ne fonctionne qu\'en HTTPS.' },
+  cam: { denied: 'La caméra est bloquée. ' + site('la caméra') + '.', inapp: 'La caméra ne marche pas dans le navigateur d\'une autre application. Ouvrez la salle dans ' + (ios ? 'Safari' : 'Chrome') + '.', missing: 'Aucune caméra détectée.', busy: 'Une autre application occupe la caméra.', error: 'La caméra ne répond pas.', insecure: 'La caméra ne fonctionne qu\'en HTTPS.' },
 };
 
 const stop = (t) => { if (t) { t.onended = null; t.stop(); } };
 
 export async function openMic(deviceId) {
-  if (!navigator.mediaDevices) { media.micError = 'insecure'; bus.emit('media'); return false; }
+  if (!navigator.mediaDevices) { media.micError = inApp ? 'inapp' : 'insecure'; bus.emit('media'); return false; }
   const id = deviceId || local.get('insuffle_mic');
   try {
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: Object.assign({}, AUDIO, id ? { deviceId: { exact: id } } : {}) }); } catch (e) { if (!id || reason(e) === 'denied') throw e; stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO }); } // micro mémorisé débranché
     const track = stream.getAudioTracks()[0];
     stop(media.mic);
-    media.mic = track; media.micError = null;
+    media.mic = track; media.micError = null; media.had = true;
     track.enabled = !!media.wantMic;
     track.onended = () => { media.mic = null; bus.emit('tracks'); openMic(); };
     if (deviceId) local.set('insuffle_mic', deviceId);
@@ -37,6 +39,13 @@ export async function openMic(deviceId) {
   } catch (e) { media.micError = reason(e); }
   bus.emit('tracks'); bus.emit('media');
   return !media.micError;
+}
+
+// Au retour d'un appel ou d'une autre application : le micro a pu être repris par le téléphone.
+export function wakeMic() {
+  if (!media.had) return; if (ctx) audioContext();
+  if (!media.mic || media.mic.readyState === 'ended') { openMic(); return; }
+  const t = media.mic; setTimeout(() => { if (media.mic === t && t.muted) openMic(); }, 1500);
 }
 
 function meter(track) {
@@ -66,7 +75,7 @@ export function measure(dt) {
 export function setMicOn(on) { media.wantMic = on; if (media.mic) media.mic.enabled = on; }
 
 export async function openCam(deviceId) {
-  if (!navigator.mediaDevices) { media.camError = 'insecure'; bus.emit('media'); return false; }
+  if (!navigator.mediaDevices) { media.camError = inApp ? 'inapp' : 'insecure'; bus.emit('media'); return false; }
   const id = deviceId || local.get('insuffle_cam'), base = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } };
   try {
     let stream;
@@ -97,5 +106,5 @@ export async function devices() {
 }
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { bus.emit('devices'); if (media.micError === 'missing') openMic(); });
 
-export function closeAll() { stop(media.mic); stop(media.cam); closeScreen(); if (media._copy) media._copy.stop(); media.mic = media.cam = null; }
+export function closeAll() { stop(media.mic); stop(media.cam); closeScreen(); if (media._copy) media._copy.stop(); media.mic = media.cam = null; media.had = false; }
 export { S, saveSettings };
