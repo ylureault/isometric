@@ -1,7 +1,7 @@
 // L'habillage de la salle : barre d'actions, contexte, panneaux, visages.
 
 import { S, bus, person, everyone, saveSettings } from '../state.js';
-import { emit, ask, leave, setLook, resume } from '../net.js';
+import { emit, ask, leave, setLook, resume, holdsRoom } from '../net.js';
 import { game, recenter, interact, react, setStatus, REACTIONS, STATUSES, follow, stand, fx, goToPerson, places, visit } from '../game.js';
 import { media, setMicOn, openMic, openCam, closeCam, devices, closeAll, EXPLAIN } from '../media.js';
 import * as rtc from '../rtc.js';
@@ -18,6 +18,8 @@ import { Viewer, shareMenu, stopShare, invite } from './share.js';
 import { Board, TablePanel } from './board.js';
 import { Builder } from './build.js';
 import { mountTag } from '../tag.js';
+import { SessionTab, mountBrief, hostLink } from './session.js';
+import { mountDebate } from './debate.js';
 import { lookEditor, savedLook, saveLook } from './lobby.js';
 import { THEMES } from '../world/palette.js';
 
@@ -81,12 +83,12 @@ bus.on('look', (p) => { const a = game.world.avatars.get(p.id); if (a) a.setLook
 /* ================= Panneau latéral ================= */
 class Panel {
   constructor(root) {
-    this.tabs = { chat: ['Messages', new ChatTab(command)], people: ['Personnes', new PeopleTab()], animate: ['Animer', new AnimateTab()], room: ['La salle', new RoomTab()], settings: ['Réglages', new SettingsTab()] };
+    this.tabs = { chat: ['Messages', new ChatTab(command)], people: ['Personnes', new PeopleTab()], animate: ['Animer', new AnimateTab()], session: ['Séance', new SessionTab()], room: ['La salle', new RoomTab()], settings: ['Réglages', new SettingsTab()] };
     this.title = el('h2'); this.sub = el('div.panel-switch'); this.body = el('div.panel-body'); this.root = el('aside.panel', { hidden: true }, el('header', {}, this.title, this.sub, el('span.grow'), iconButton('close', 'Fermer', () => this.close())), this.body); root.append(this.root);
-    bus.on('role', (p) => { if (p === S.me && !p.isAdmin && (this.cur === 'animate' || this.cur === 'room')) this.close(); if (p === S.me && this.cur) this.show(this.cur); });
+    bus.on('role', (p) => { if (p === S.me && !p.isAdmin && ['animate', 'session', 'room'].includes(this.cur)) this.close(); if (p === S.me && this.cur) this.show(this.cur); });
   }
   toggle(k) { if (this.cur === k) this.close(); else this.show(k); }
-  show(k) { this.cur = k; this.root.hidden = false; const [t, tab] = this.tabs[k]; this.title.textContent = t; const pair = k === 'animate' || k === 'room'; this.title.hidden = pair; fill(this.sub, pair ? [['animate', 'Animer'], ['room', 'La salle']].map(([i, l]) => el('button', { class: i === k ? 'on' : '', onclick: () => this.show(i) }, l)) : null); fill(this.body, tab.root); this.body.scrollTop = 0; if (tab.shown) tab.shown(); if (k === 'people') tab.draw(); if (k === 'chat' && innerWidth > 860) tab.input.focus(); if (innerWidth > 860) game.world.inset.tr = 376; document.body.classList.add('paneled'); bus.emit('panel', k); }
+  show(k) { this.cur = k; this.root.hidden = false; const [t, tab] = this.tabs[k]; this.title.textContent = t; const pair = ['animate', 'session', 'room'].includes(k); this.title.hidden = pair; fill(this.sub, pair ? [['animate', 'Animer'], ['session', 'Séance'], ['room', 'La salle']].map(([i, l]) => el('button', { class: i === k ? 'on' : '', onclick: () => this.show(i) }, l)) : null); fill(this.body, tab.root); this.body.scrollTop = 0; if (tab.shown) tab.shown(); if (k === 'people') tab.draw(); if (k === 'chat' && innerWidth > 860) tab.input.focus(); if (innerWidth > 860) game.world.inset.tr = 376; document.body.classList.add('paneled'); bus.emit('panel', k); }
   close() { if (!this.cur) return; this.cur = null; this.root.hidden = true; game.world.inset.tr = 0; document.body.classList.remove('paneled'); if (document.activeElement) document.activeElement.blur(); bus.emit('panel', null); }
 }
 
@@ -106,14 +108,14 @@ export function mountHud() {
   const top = el('div.top-mid', {}, ctx), prompt = el('button.prompt', { hidden: true, type: 'button', onclick: () => interact() }), banner = el('div.banner', { hidden: true, role: 'alert' });
   hud.append(el('div.top-left', {}, el('a.logo', { href: '/', title: 'Insuffle', onclick: (e) => { e.preventDefault(); quit(); } }, el('img', { src: new URL('../../img/logo.png', import.meta.url).href, alt: 'Insuffle', width: 88, height: 44 })), el('div.room-id', {}, roomName, count)),
     el('div.top-right', {}, button('Inviter', { class: 'primary sm', onclick: invite }, 'plus')), top, banner, prompt);
-  const panel = new Panel(hud), viewer = new Viewer(hud), faces = new Faces(hud), table = new TablePanel(hud, (it) => board.open(it)); mountTimers(top); mountTag(top); mountVotes(hud); const builder = new Builder(hud), board = new Board(ui);
+  const panel = new Panel(hud), viewer = new Viewer(hud), faces = new Faces(hud), table = new TablePanel(hud, (it) => board.open(it)); const timers = mountTimers(top), brief = mountBrief(top); mountDebate(top); mountTag(top); mountVotes(hud); const builder = new Builder(hud), board = new Board(ui);
 
   /* ---- Barre d'actions ---- */
   const B = {}, act = (k, i, label, run, o) => { const b = el('button.act', Object.assign({ type: 'button', 'aria-label': label, data: { k }, onclick: (e) => run(e.currentTarget) }, o), el('span.act-ic', { html: icon(i, 21) }), el('small', {}, label)); B[k] = b; return b; }; const setAct = (k, i, label) => { const b = B[k]; if (b.dataset.i !== i + label) { b.dataset.i = i + label; b.firstChild.innerHTML = icon(i, 21); b.lastChild.textContent = label; b.setAttribute('aria-label', label); } };
   const dock = el('nav.dock', { id: 'dock', 'aria-label': 'Actions' },
     el('div.grp', {}, act('mic', 'mic', 'Micro', () => setMic(S.me.muted)), act('cam', 'camOff', 'Caméra', () => setCam(!media.cam)), act('screen', 'screen', 'Écran', (b) => shareMenu(b))),
     el('div.grp', {}, act('react', 'smile', 'Réagir', reactMenu), act('hand', 'hand', 'Main', () => emit('toggle-hand'))),
-    el('div.grp', {}, act('chat', 'chat', 'Messages', () => panel.toggle('chat')), act('people', 'people', 'Personnes', () => panel.toggle('people')), act('animate', 'bolt', 'Animer', () => panel.toggle('animate')), act('build', 'build', 'Aménager', () => bus.emit('build'))),
+    el('div.grp', {}, act('chat', 'chat', 'Messages', () => panel.toggle('chat')), act('people', 'people', 'Personnes', () => panel.toggle('people')), act('animate', 'bolt', 'Animer', () => (['animate', 'session', 'room'].includes(panel.cur) ? panel.close() : panel.show('animate'))), act('build', 'build', 'Aménager', () => bus.emit('build'))),
     el('div.grp', {}, act('more', 'more', 'Plus', moreMenu), act('leave', 'leave', 'Quitter', quit, { class: 'leave' })));
   hud.append(dock); B.chat.append(badge);
   function reactMenu(b) { const st = S.me.status || ''; menu(b, [el('div.reacts', {}, REACTIONS.map(([e, , t], i) => el('button', { type: 'button', title: t + ' (' + (i + 1) + ')', onclick: () => react(e) }, e)), el('button', { type: 'button', title: 'Danser (7)', onclick: () => react('🕺') }, '🕺')), el('div.menu-title', {}, 'Votre statut'), ...STATUSES.map(([s, t]) => item(s || '🙂', t, () => setStatus(s), { on: st === s }))], { up: true }); }
@@ -150,7 +152,7 @@ export function mountHud() {
     setAct('mic', m.muted ? 'micOff' : 'mic', m.muted ? 'Coupé' : 'Micro'); B.mic.classList.toggle('off', m.muted); B.mic.title = m.muted ? 'Ouvrir le micro (M)' : 'Couper le micro (M)'; B.mic.classList.toggle('locked', !!m.muteLocked); setAct('cam', media.cam ? 'cam' : 'camOff', 'Caméra'); B.cam.classList.toggle('on', !!media.cam); setAct('screen', media.screen ? 'screenOff' : 'screen', media.screen ? 'Arrêter' : 'Écran'); B.screen.classList.toggle('live', !!media.screen); B.hand.classList.toggle('on', !!m.hand); B.animate.hidden = B.build.hidden = !m.isAdmin; setAct('react', 'smile', 'Réagir'); ctxPaint();
   }
   for (const e of ['person', 'person-joined', 'person-left', 'context', 'room', 'tracks', 'media', 'role', 'rejoined']) bus.on(e, paint);
-  bus.on('unread', (n) => { badge.hidden = !n; badge.textContent = n > 9 ? '9+' : n; paint(); }); bus.on('panel', (k) => { for (const [key, b] of Object.entries(B)) b.classList.toggle('open', key === k || (key === 'animate' && k === 'room')); });
+  bus.on('unread', (n) => { badge.hidden = !n; badge.textContent = n > 9 ? '9+' : n; paint(); }); bus.on('panel', (k) => { for (const [key, b] of Object.entries(B)) b.classList.toggle('open', key === k || (key === 'animate' && (k === 'room' || k === 'session'))); });
   setInterval(() => { B.mic.style.setProperty('--lv', S.me && !S.me.muted && media.voice ? media.level.toFixed(2) : 0); }, 70);
   bus.on('near', (n) => { prompt.hidden = !n; if (n) fill(prompt, el('kbd', {}, 'E'), n.label); });
 
@@ -164,6 +166,8 @@ export function mountHud() {
   let mutedTalk = 0, told = -1e9; setInterval(() => { const m = S.me; if (m && m.muted && !m.muteLocked && media.voice && game.context.kind !== 'alone') mutedTalk += 0.3; else mutedTalk = Math.max(0, mutedTalk - 0.15); if (mutedTalk > 1.3 && performance.now() - told > 30000) { told = performance.now(); mutedTalk = 0; toast('Vous parlez, mais votre micro est coupé.', { icon: 'micOff', action: { label: 'Ouvrir', run: () => setMic(true) } }); } }, 300);
   let off = 0; bus.on('offline', () => { off = setTimeout(() => { banner.hidden = false; fill(banner, el('i.spin'), 'Connexion perdue. On vous reconnecte…'); }, 1200); }); bus.on('rejoined', () => { clearTimeout(off); if (!banner.hidden) { banner.hidden = true; toast('Vous êtes de retour.', { icon: 'check' }); } });
   bus.on('ended', (d) => ended(d));
+  // Devant un tableau, la consigne et le temps restent sous les yeux.
+  bus.on('board-shown', (slot) => slot.append(timers, brief)); bus.on('board-closed', () => { ctx.after(timers, brief); });
 
   /* ---- Raccourcis ---- */
   let hold = false; addEventListener('click', (e) => { if (e.detail && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); });
@@ -185,7 +189,7 @@ export function mountHud() {
 
 /* ================= Fin de partie ================= */
 function ended(d) {
-  closeMenu(); const mine = !!local.get('creatorToken:' + S.roomId), T = { kicked: ['Vous avez été retiré de la salle', 'La personne qui anime vous a fait sortir.'], replaced: ['La salle est ouverte ailleurs', 'Vous êtes entré depuis un autre onglet ou un autre appareil. Vous n\'êtes qu\'à un seul endroit à la fois, comme en vrai.'], room_closed: ['La salle est fermée', mine ? 'Tout son contenu est gardé. Vous pouvez la rouvrir quand vous voulez.' : 'La personne qui anime l\'a fermée. Merci d\'être venu.'] }[d.kind] || ['Vous n\'êtes plus dans la salle', 'La connexion n\'a pas pu être rétablie.'];
+  closeMenu(); const mine = holdsRoom(), T = { kicked: ['Vous avez été retiré de la salle', 'La personne qui anime vous a fait sortir.'], replaced: ['La salle est ouverte ailleurs', 'Vous êtes entré depuis un autre onglet ou un autre appareil. Vous n\'êtes qu\'à un seul endroit à la fois, comme en vrai.'], room_closed: ['La salle est fermée', mine ? 'Tout son contenu est gardé. Vous pouvez la rouvrir quand vous voulez.' : 'La personne qui anime l\'a fermée. Merci d\'être venu.'] }[d.kind] || ['Vous n\'êtes plus dans la salle', 'La connexion n\'a pas pu être rétablie.'];
   for (const m of document.querySelectorAll('dialog[open]')) m.remove(); setMicOn(false); closeAll();
   const again = d.kind !== 'kicked' && (d.kind !== 'room_closed' || mine); modal({ title: T[0], fixed: true, class: 'small', body: [el('p.lead', {}, T[1]), el('footer', {}, el('a.btn', { href: '/' }, 'Accueil'), again ? button(d.kind === 'replaced' ? 'Reprendre ici' : d.kind === 'room_closed' ? 'Rouvrir' : 'Revenir', { class: 'primary', autofocus: true, onclick: () => location.reload() }) : null)] });
 }

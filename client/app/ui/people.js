@@ -24,8 +24,8 @@ export function personMenu(id, anchor) {
     adm ? [el('hr'),
       item('gather', 'Faire venir près de moi', () => bring([p], S.me.pseudo + ' vous appelle')),
       item(p.muteLocked ? 'mic' : 'micOff', p.muteLocked ? 'Rendre la parole' : 'Couper son micro', () => ask('set-participant-muted', { socketId: id, locked: !p.muteLocked })),
-      p.role === 'creator' ? null : item('crown', p.isAdmin ? 'Retirer l\'animation' : 'Confier l\'animation', async () => { const r = await ask(p.isAdmin ? 'demote-admin' : 'promote-admin', { targetSocketId: id }); if (r.error) toast('Ce n\'est pas possible pour ' + p.pseudo + '.'); }),
-      p.role === 'creator' ? null : item('leave', 'Retirer de la salle', async () => { if (await confirm({ title: 'Retirer ' + p.pseudo + ' ?', text: 'Cette personne ne pourra pas revenir tout de suite.', yes: 'Retirer', danger: true })) ask('kick-participant', { targetSocketId: id }); }, { class: 'danger' })] : null,
+      p.role === 'creator' || (p.isAdmin && !S.me.owner) ? null : item('crown', p.isAdmin ? 'Retirer l\'animation' : 'Confier l\'animation', async () => { const had = p.owner, r = await ask(p.isAdmin ? 'demote-admin' : 'promote-admin', { targetSocketId: id }); if (r.error) toast('Ce n\'est pas possible pour ' + p.pseudo + '.'); else if (had) toast(p.pseudo + ' a encore le lien d\'animation. Changez-le pour lui fermer la porte.', { icon: 'crown', time: 9000, action: { label: 'Changer le lien', run: () => bus.emit('host-link') } }); }),
+      p.role === 'creator' || (p.owner && !S.me.owner) ? null : item('leave', 'Retirer de la salle', async () => { if (await confirm({ title: 'Retirer ' + p.pseudo + ' ?', text: 'Cette personne ne pourra pas revenir tout de suite.', yes: 'Retirer', danger: true })) ask('kick-participant', { targetSocketId: id }); }, { class: 'danger' })] : null,
   ], { class: 'person' });
 }
 bus.on('open-person', (id, x, y) => personMenu(id, { x, y }));

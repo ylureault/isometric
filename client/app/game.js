@@ -83,7 +83,7 @@ function afterFurniture() {
   if (m.pose !== 'sit' && !s.isFree(m.x, m.y)) { const q = s.nearestFree(m.x, m.y); if (q) { m.x = q.x; m.y = q.y; } }
   if (game.path) { const e = game.path[game.path.length - 1]; game.path = s.findPath(m.x, m.y, e.x, e.y); }
 }
-bus.on('teleported', (d) => { for (const mv of d.moves) { const p = person(mv.socketId); if (!p) continue; warp(p, mv.x, mv.y); if (p === me() && d.reason) bus.emit('notice', d.reason); } });
+bus.on('teleported', (d) => { for (const mv of d.moves) { const p = person(mv.socketId); if (!p) continue; warp(p, mv.x, mv.y); if (p === me() && (mv.note || d.reason)) bus.emit('notice', mv.note || d.reason); } });
 bus.on('force-moved', (d) => { if (me()) { warp(me(), d.x, d.y, d.quiet); lastSent = null; } });
 function warp(p, x, y, quiet) {
   const w = game.world; if (!quiet) w.fx.puff(p.x, p.y);

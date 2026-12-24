@@ -7,6 +7,8 @@ const CONSTANTS = require('../shared/constants');
 const Environments = require('../client/js/environments');
 const Space = require('../shared/space');
 const Persistence = require('./persistence');
+const Seance = require('./seance');
+const { Images, NAME: IMAGE_NAME } = require('./images');
 
 const SNAPSHOT_VERSION = 3;
 const HAIR_STYLES = ['court', 'long', 'carre', 'chignon', 'boucle', 'crete', 'chauve'];
@@ -31,6 +33,7 @@ class RoomManager {
     // Pas de disque pendant les tests, sauf demande explicite.
     const persist = opts.persist != null ? opts.persist : process.env.NODE_ENV !== 'test' && process.env.PERSIST !== 'off';
     this.persistence = new Persistence({ enabled: persist, dir: opts.persistDir });
+    this.images = new Images(this.persistence.enabled ? this.persistence.dir : null);
 
     if (this.persistence.enabled) {
       this._autosaveInterval = setInterval(() => this._autosave(), 15000);
@@ -43,7 +46,7 @@ class RoomManager {
   /* ================= Création, chargement, sauvegarde ================= */
 
   _blankRoom(id) {
-    return {
+    return Object.assign(Seance.blank(), {
       id, name: 'Salle', environment: 'commun', gridSize: CONSTANTS.GRID_DEFAULT,
       creatorSocketId: null, creatorClaimed: false,
       creatorToken: crypto.randomBytes(16).toString('hex'),
@@ -65,7 +68,7 @@ class RoomManager {
       nextWhiteboardId: 1, nextVoteId: 1, nextTimerId: 1, nextJoinOrder: 1,
       stats: { messagesSent: 0, reactionsCount: 0, timeActive: Date.now() },
       _space: null,
-    };
+    });
   }
 
   createRoom(roomId, config) {
@@ -89,7 +92,7 @@ class RoomManager {
     if (live) return live;
     if (!this.persistence.enabled || typeof roomId !== 'string') return null;
     const room = this._hydrate(this.persistence.load(roomId));
-    if (room) this.rooms.set(roomId, room);
+    if (room) { this.rooms.set(roomId, room); if (this._onLoad) this._onLoad(room); }
     return room;
   }
 
@@ -104,7 +107,7 @@ class RoomManager {
       furniture: room.furniture, furnished: room.furnished, customized: room.customized, annexes: room.annexes,
       whiteboards: [...room.whiteboards.values()].map((wb) => ({
         id: wb.id, title: wb.title || null, template: wb.template || null,
-        strokes: wb.strokes, texts: wb.texts, postits: wb.postits,
+        strokes: wb.strokes, texts: wb.texts, postits: wb.postits, images: wb.images,
       })),
       tableNotes: [...room.tableNotes],
       members: [...room.members],
@@ -112,6 +115,10 @@ class RoomManager {
       audioRadius: room.audioRadius, stats: room.stats, createdAt: room.createdAt,
       nextWhiteboardId: room.nextWhiteboardId, nextVoteId: room.nextVoteId,
       nextTimerId: room.nextTimerId, nextJoinOrder: room.nextJoinOrder,
+      // Vote ou minuteur en cours : un redémarrage du serveur ne les interrompt pas.
+      votes: [...room.votes.values()].filter((v) => v.active).map((v) => Object.assign({}, v, { voters: [...v.voters] })),
+      timers: [...room.timers.values()].filter((t) => t.running),
+      ...Object.fromEntries(Seance.SAVED.map((k) => [k, room[k]])),
       savedAt: Date.now(),
     };
   }
@@ -142,8 +149,12 @@ class RoomManager {
       b.strokes = (wb.strokes || []).map((s, i) => (s.id ? s : Object.assign({ id: 'old_s' + i }, s)));
       b.texts = (wb.texts || []).map((s, i) => (s.id ? s : Object.assign({ id: 'old_t' + i }, s)));
       b.postits = wb.postits || [];
+      b.images = wb.images || [];
       room.whiteboards.set(b.id, b);
     }
+    Seance.hydrate(room, snap);
+    for (const v of snap.votes || []) if (v && v.id && Array.isArray(v.options)) room.votes.set(v.id, Object.assign({}, v, { voters: new Map(v.voters || []) }));
+    for (const t of snap.timers || []) if (t && t.id && this.timeLeft(t) > 0) room.timers.set(t.id, t);
     if (!(snap.v >= SNAPSHOT_VERSION)) this._migrate(room, snap);
     if (!Array.isArray(snap.annexes)) this._extend(room);
     return room;
@@ -253,6 +264,7 @@ class RoomManager {
   }
 
   setDestroyHook(fn) { this._onDestroy = typeof fn === 'function' ? fn : null; }
+  setLoadHook(fn) { this._onLoad = typeof fn === 'function' ? fn : null; }
 
   _drop(roomId) {
     const room = this.rooms.get(roomId);
@@ -265,6 +277,7 @@ class RoomManager {
   _evictRoom(roomId) {
     const room = this._drop(roomId);
     if (room && this.persistence.enabled) this.persistence.writeNow(roomId, () => this._snapshot(room));
+    if (room) this.images.sweep(roomId, new Set([...room.whiteboards.values()].flatMap((wb) => wb.images.map((i) => i.file))));
     this.rooms.delete(roomId);
   }
 
@@ -275,6 +288,7 @@ class RoomManager {
     this._drop(roomId);
     this.rooms.delete(roomId);
     this.persistence.remove(roomId);
+    this.images.remove(roomId);
   }
 
   _scheduleRoomCleanup(roomId) {
@@ -314,13 +328,15 @@ class RoomManager {
     // n'a de valeur qu'une fois, juste après la création.
     const hasToken = safeEqual(data.creatorToken, room.creatorToken);
     const isCreator = hasToken || !!(data.isCreator && !room.creatorClaimed);
+    // Le lien d'animation ouvre les mêmes portes, depuis n'importe quel ordinateur.
+    const hosting = isCreator || safeEqual(data.hostKey, room.hostKey);
 
     if (room.closed) {
-      if (!hasToken) return { error: 'room_closed' };
+      if (!hosting) return { error: 'room_closed' };
       if (!data.reopen) return { error: 'room_closed', canReopen: true };
       room.closed = false;
     }
-    if (!isCreator) {
+    if (!hosting) {
       if (clientId && room.kicked.get(clientId) > Date.now()) return { error: 'kicked' };
       const justLeft = known && Date.now() - (known.seen || 0) < 5 * 60000;
       if (room.locked && !justLeft && !(known && known.isAdmin)) return { error: 'room_locked' };
@@ -340,7 +356,7 @@ class RoomManager {
     const b = this.spaceOf(room).bounds, mid = Math.floor(room.gridSize / 2);
     const colors = cleanColors(data.colors, CONSTANTS.DEFAULT_COLORS);
     const participant = {
-      socketId, clientId,
+      socketId, clientId, pid: this.pidOf(room, clientId), uploadKey: crypto.randomBytes(16).toString('hex'),
       pseudo: text(String(data.pseudo || ''), 30) || 'Anonyme',
       colors,
       accessory: typeof data.accessory === 'string' && data.accessory.length <= 30 ? data.accessory : 'none',
@@ -349,9 +365,9 @@ class RoomManager {
       y: clamp(num(mem && mem.y, num(data.y, mid)), b.y0, b.y1 - 0.5),
       direction: { dx: 0, dy: 1 }, isWalking: false, pose: 'stand',
       role: isCreator ? 'creator' : 'participant',
-      isAdmin: isCreator || !!(mem && mem.isAdmin),
-      isMuted: !!(mem && mem.muteLocked) || !!data.isMuted,
-      muteLocked: !!(mem && mem.muteLocked) && !isCreator,
+      isAdmin: hosting || !!(mem && mem.isAdmin), owner: hosting,
+      isMuted: (!!(mem && mem.muteLocked) && !hosting) || !!data.isMuted,
+      muteLocked: !!(mem && mem.muteLocked) && !hosting,
       status: (mem && mem.status) || null,
       videoMode: !!data.videoMode,
       handRaised: false, broadcasting: false,
@@ -373,6 +389,7 @@ class RoomManager {
       theme: room.theme,
       chat: room.chatHistory.slice(-60),
       creatorToken: isCreator ? room.creatorToken : undefined,
+      staleKey: !hosting && typeof data.hostKey === 'string' ? true : undefined,
     };
   }
 
@@ -497,9 +514,9 @@ class RoomManager {
   // que rien ne se perde entre l'arrivée, la liste et le retour.
   publicParticipant(p) {
     return {
-      socketId: p.socketId, pseudo: p.pseudo, colors: p.colors, accessory: p.accessory, hairStyle: p.hairStyle,
+      socketId: p.socketId, pid: p.pid, pseudo: p.pseudo, colors: p.colors, accessory: p.accessory, hairStyle: p.hairStyle,
       x: p.x, y: p.y, direction: p.direction, isWalking: p.isWalking, pose: p.pose,
-      role: p.role, isAdmin: p.isAdmin, isMuted: p.isMuted, muteLocked: p.muteLocked, status: p.status,
+      role: p.role, isAdmin: p.isAdmin, owner: p.owner, isMuted: p.isMuted, muteLocked: p.muteLocked, status: p.status,
       handRaised: p.handRaised, videoMode: p.videoMode, broadcasting: p.broadcasting,
       disconnected: p.disconnected, joinOrder: p.joinOrder, joinedAt: p.joinedAt, lastAction: p.lastAction,
     };
@@ -543,9 +560,9 @@ class RoomManager {
     if (!room) return { error: 'room_not_found' };
     const requester = room.participants.get(requesterId), target = room.participants.get(targetId);
     if (!requester || !target) return { error: 'participant_not_found' };
-    if (requester.role !== 'creator') return { error: 'not_creator' };
+    if (!requester.owner) return { error: 'not_creator' };
     if (target.role === 'creator') return { error: 'cannot_demote_creator' };
-    target.isAdmin = false;
+    target.isAdmin = target.owner = false;
     this._persist(roomId);
     return { success: true, pseudo: target.pseudo };
   }
@@ -556,7 +573,7 @@ class RoomManager {
     const requester = room.participants.get(requesterId), target = room.participants.get(targetId);
     if (!requester || !target) return { error: 'participant_not_found' };
     if (!requester.isAdmin) return { error: 'not_admin' };
-    if (target.role === 'creator') return { error: 'cannot_kick_creator' };
+    if (target.role === 'creator' || (target.owner && !requester.owner)) return { error: 'cannot_kick_creator' };
     if (requesterId === targetId) return { error: 'cannot_kick_self' };
     if (target.clientId) room.kicked.set(target.clientId, Date.now() + 10 * 60000);
     return { success: true, participant: target, reason: text(reason, 200) || 'Un animateur vous a sorti de la salle' };
@@ -565,7 +582,7 @@ class RoomManager {
   closeRoom(roomId, socketId) {
     const room = this.rooms.get(roomId);
     if (!room) return { error: 'room_not_found' };
-    if (room.creatorSocketId !== socketId) return { error: 'not_creator' };
+    if (!this._person(roomId, socketId) || !this._person(roomId, socketId).owner) return { error: 'not_creator' };
     room.closed = true;
     this._persist(roomId);
     return { success: true };
@@ -796,7 +813,7 @@ class RoomManager {
 
   /* ================= Tableaux ================= */
 
-  _blankBoard(id) { return { id, title: null, template: null, strokes: [], texts: [], postits: [], activeUsers: new Set() }; }
+  _blankBoard(id) { return { id, title: null, template: null, strokes: [], texts: [], postits: [], images: [], activeUsers: new Set() }; }
 
   board(roomId, wbId, create) {
     const room = this.rooms.get(roomId);
@@ -810,13 +827,14 @@ class RoomManager {
     return wb || null;
   }
 
-  boardView(wb) { return { id: wb.id, title: wb.title, template: wb.template, strokes: wb.strokes, texts: wb.texts, postits: wb.postits.map(publicPostit) }; }
+  boardView(wb) { return { id: wb.id, title: wb.title, template: wb.template, strokes: wb.strokes, texts: wb.texts, postits: wb.postits.map(publicPostit), images: wb.images }; }
 
-  // Ajoute ou met à jour un élément (trait, texte, post-it).
+  // Ajoute ou met à jour un élément (trait, texte, post-it, image).
   putBoardItem(roomId, wbId, kind, item, author) {
-    const caps = { strokes: CONSTANTS.MAX_WB_STROKES, texts: CONSTANTS.MAX_WB_TEXTS, postits: CONSTANTS.MAX_WB_POSTITS };
+    const caps = { strokes: CONSTANTS.MAX_WB_STROKES, texts: CONSTANTS.MAX_WB_TEXTS, postits: CONSTANTS.MAX_WB_POSTITS, images: CONSTANTS.MAX_WB_IMAGES };
     const cap = Object.hasOwn(caps, String(kind)) && caps[kind];
     const clean = cap && cleanBoardItem(kind, item);
+    if (clean && kind === 'images' && !this.images.has(roomId, clean.file)) return null;
     const wb = clean && this.board(roomId, wbId, true);
     if (!wb) return null;
     const list = wb[kind], at = list.findIndex((o) => o.id === clean.id);
@@ -837,12 +855,29 @@ class RoomManager {
 
   removeBoardItem(roomId, wbId, kind, id) {
     const wb = this.board(roomId, wbId);
-    if (!wb || !['strokes', 'texts', 'postits'].includes(kind)) return false;
+    if (!wb || !BOARD_KINDS.includes(kind)) return false;
     const before = wb[kind].length;
     wb[kind] = wb[kind].filter((o) => o.id !== id);
     if (wb[kind].length === before) return false;
     this._persist(roomId);
     return true;
+  }
+
+  // Déplace plusieurs éléments d'un coup : seul le décalage voyage.
+  shiftBoardItems(roomId, wbId, refs, dx, dy) {
+    const wb = this.board(roomId, wbId);
+    if (!wb || !Array.isArray(refs) || !isFinite(dx) || !isFinite(dy)) return null;
+    dx = clamp(Number(dx), -20000, 20000); dy = clamp(Number(dy), -20000, 20000);
+    const moved = [];
+    for (const r of refs.slice(0, 1000)) {
+      if (!r || !BOARD_KINDS.includes(r.kind)) continue;
+      const at = wb[r.kind].findIndex((o) => o.id === r.id);
+      if (at < 0) continue;
+      wb[r.kind][at] = Space.shiftItem(r.kind, wb[r.kind][at], dx, dy);
+      moved.push({ kind: r.kind, id: r.id });
+    }
+    if (moved.length) this._persist(roomId);
+    return { refs: moved, dx, dy };
   }
 
   // Vote par points : le serveur compte, personne ne dépasse son quota.
@@ -883,7 +918,7 @@ class RoomManager {
     if (error) return { error };
     const wb = this.board(roomId, wbId);
     if (!wb) return { error: 'whiteboard_not_found' };
-    wb.strokes = []; wb.texts = []; wb.postits = [];
+    wb.strokes = []; wb.texts = []; wb.postits = []; wb.images = [];
     this._persist(roomId);
     return { success: true };
   }
@@ -922,6 +957,7 @@ class RoomManager {
       duration: clamp(parseInt(data.duration) || 60, 5, 3600), createdAt: Date.now(),
     };
     room.votes.set(vote.id, vote);
+    this._persist(roomId);
     return { success: true, vote: this.serializeVote(vote) };
   }
 
@@ -939,6 +975,7 @@ class RoomManager {
     if (!isFinite(idx) || idx < 0 || idx >= vote.options.length) return { error: 'invalid_option' };
     vote.options[idx].votes++;
     vote.voters.set(voter, idx);
+    this._persist(roomId);
     return { success: true, results: this.serializeVote(vote) };
   }
 
@@ -946,7 +983,10 @@ class RoomManager {
     const room = this.rooms.get(roomId), vote = room && room.votes.get(voteId);
     if (!vote) return null;
     vote.active = false;
-    return this.serializeVote(vote);
+    const out = this.serializeVote(vote);
+    this._logVote(room, out); // le résultat reste, même quand tout le monde part
+    this._persist(roomId);
+    return out;
   }
 
   serializeVote(v) {
@@ -965,17 +1005,18 @@ class RoomManager {
     if (room.timers.size >= CONSTANTS.MAX_TIMERS_PER_ROOM) return { error: 'too_many_timers' };
     const duration = clamp(Math.round(Number(data.duration) || 300), 5, 7200);
     const timer = {
-      id: 'timer_' + room.nextTimerId++, label: text(data.label, 60) || null,
+      id: 'timer_' + room.nextTimerId++, label: text(data.label, 80) || null, kind: ['groups', 'step'].includes(data.kind) ? data.kind : null,
       duration, remaining: duration, running: true, paused: false, startedAt: Date.now(),
     };
     room.timers.set(timer.id, timer);
+    this._persist(roomId);
     return { success: true, timer: this.serializeTimer(timer) };
   }
 
   // `remaining` est figé à la dernière reprise ; le temps écoulé depuis s'en déduit.
   timeLeft(t) { return !t.running ? 0 : t.paused ? t.remaining : Math.max(0, t.remaining - (Date.now() - t.startedAt) / 1000); }
 
-  serializeTimer(t) { return { id: t.id, label: t.label, duration: t.duration, remaining: this.timeLeft(t), running: t.running, paused: t.paused }; }
+  serializeTimer(t) { return { id: t.id, label: t.label, kind: t.kind || null, duration: t.duration, remaining: this.timeLeft(t), running: t.running, paused: t.paused }; }
 
   _timer(roomId, requesterId, timerId) {
     const { room, error } = this._admin(roomId, requesterId);
@@ -991,6 +1032,7 @@ class RoomManager {
     if (!timer.running) return { error: 'timer_not_running' };
     if (timer.paused) timer.startedAt = Date.now(); else timer.remaining = this.timeLeft(timer);
     timer.paused = !timer.paused;
+    this._persist(roomId);
     return { success: true, timer: this.serializeTimer(timer) };
   }
 
@@ -1002,6 +1044,7 @@ class RoomManager {
     timer.remaining = clamp(this.timeLeft(timer) + add, 1, 7200);
     timer.duration = Math.max(timer.duration, timer.remaining);
     timer.startedAt = Date.now();
+    this._persist(roomId);
     return { success: true, timer: this.serializeTimer(timer) };
   }
 
@@ -1009,6 +1052,7 @@ class RoomManager {
     const { room, error } = this._timer(roomId, requesterId, timerId);
     if (error) return { error };
     room.timers.delete(timerId);
+    this._persist(roomId);
     return { success: true };
   }
 
@@ -1043,7 +1087,7 @@ class RoomManager {
     if (error) return { error };
     const t = room.participants.get(targetId);
     if (!t) return { error: 'not_found' };
-    if (t.role === 'creator' && targetId !== requesterId) return { error: 'cannot_mute_creator' };
+    if ((t.role === 'creator' || t.owner) && targetId !== requesterId) return { error: 'cannot_mute_creator' };
     t.muteLocked = !!locked;
     if (t.muteLocked) t.isMuted = true;
     this._persist(roomId);
@@ -1159,7 +1203,11 @@ class RoomManager {
   }
 }
 
+Seance.install(RoomManager);
+
 /* ================= Aides ================= */
+
+const BOARD_KINDS = ['strokes', 'texts', 'postits', 'images'];
 
 // Un meuble-tableau et son contenu.
 function boardIdOf(item) {
@@ -1167,7 +1215,7 @@ function boardIdOf(item) {
   return def && (def.isBoard || def.isWorkTable) ? item.boardId || 'wb_' + item.id : null;
 }
 
-const boardHasContent = (wb) => !!(wb.strokes.length || wb.texts.length || wb.postits.length);
+const boardHasContent = (wb) => BOARD_KINDS.some((k) => wb[k].length);
 function publicPostit(p) { const { voters, ...rest } = p; return rest; }
 
 // Ne garde que des champs connus et bornés : un client bricolé ne peut ni
@@ -1189,6 +1237,7 @@ function cleanBoardItem(kind, it) {
   if (kind === 'postits') {
     return { id, text: String(it.text || '').slice(0, 1000), x: n(it.x), y: n(it.y), w: clamp(n(it.w, 180), 100, 800), h: clamp(n(it.h, 150), 80, 800), color: color(it.color, '#FFE066'), pseudo: String(it.pseudo || '').slice(0, 30), votes: 0 };
   }
+  if (kind === 'images') return typeof it.file === 'string' && IMAGE_NAME.test(it.file) ? { id, file: it.file, x: n(it.x), y: n(it.y), w: clamp(n(it.w, 400), 20, 6000), h: clamp(n(it.h, 300), 20, 6000), pseudo: String(it.pseudo || '').slice(0, 30) } : null;
   if (kind === 'texts') return { id, text: String(it.text || '').slice(0, 1000), x: n(it.x), y: n(it.y), size: clamp(n(it.size, 28), 10, 120), color: color(it.color, '#1d2138') };
   const base = { id, type: ['pen', 'shape', 'circle'].includes(it.type) ? it.type : 'pen', color: color(it.color, '#1d2138'), width: clamp(num(it.width, 3), 1, 60) };
   if (it.pseudo) base.pseudo = String(it.pseudo).slice(0, 30);

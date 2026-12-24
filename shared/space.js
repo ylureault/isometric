@@ -568,6 +568,25 @@
 
   // Petits groupes à l'air libre : on se suit de proche en proche.
   // people : [{ id, x, y, zone }] → Map id → numéro de groupe (groupes de 2 et plus)
+  // Décale un élément de tableau. Rend une copie : l'original peut servir à annuler.
+  function shiftItem(kind, s, dx, dy) {
+    const r = (v) => Math.round(v * 10) / 10;
+    if (kind !== 'strokes' || s.type === 'shape') return Object.assign({}, s, { x: r(s.x + dx), y: r(s.y + dy) });
+    if (s.type === 'circle') return Object.assign({}, s, { circle: Object.assign({}, s.circle, { cx: r(s.circle.cx + dx), cy: r(s.circle.cy + dy) }) });
+    return Object.assign({}, s, { points: s.points.map((p) => ({ x: r(p.x + dx), y: r(p.y + dy) })) });
+  }
+
+  // Débat mouvant : la grande pièce se partage en camps, d'ouest en est.
+  const CAMP = 0.16; // demi-largeur de « entre les deux », en part de la pièce
+  function camps(debate, gs) {
+    const m = debate.middle ? gs * CAMP : 0.25, c = gs / 2;
+    return [{ id: 'left', name: debate.left, x0: 0, x1: c - m }, ...(debate.middle ? [{ id: 'middle', name: 'Entre les deux', x0: c - m, x1: c + m }] : []), { id: 'right', name: debate.right, x0: c + m, x1: gs }].map((q) => Object.assign(q, { y0: 0, y1: gs }));
+  }
+  function camp(debate, gs, x, y) {
+    const c = camps(debate, gs).find((q) => x >= q.x0 && x < q.x1 && y >= 0 && y <= gs);
+    return c ? c.id : null;
+  }
+
   function clusters(people, radius) {
     const free = people.filter((p) => !p.zone || p.zone.kind === 'terrace'), root = free.map((_, i) => i);
     const find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
@@ -612,5 +631,5 @@
     return all.filter((f) => out.includes(f));
   }
 
-  return { annexBox, annexSpot, annexLayout, wings, place, freeDoors, relocate, doorLanes, blocksDoor, keepIn, homeOf, boundsOf, sealed, ANNEX_SIZES, MAX_ANNEXES, GAP, layout, BODY, WALL, DOORWAY, STAGE_H, TABLE_BUBBLE, build, hearing, clusters, footprint, doorSide, doorPoint, roomWalls, solids, seatsOf, overlapsZone };
+  return { shiftItem, camps, camp, annexBox, annexSpot, annexLayout, wings, place, freeDoors, relocate, doorLanes, blocksDoor, keepIn, homeOf, boundsOf, sealed, ANNEX_SIZES, MAX_ANNEXES, GAP, layout, BODY, WALL, DOORWAY, STAGE_H, TABLE_BUBBLE, build, hearing, clusters, footprint, doorSide, doorPoint, roomWalls, solids, seatsOf, overlapsZone };
 });

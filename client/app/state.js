@@ -22,10 +22,13 @@ export const S = {
   shares: new Map(),
   votes: new Map(),
   timers: new Map(),
+  voteLog: [],       // votes et débats terminés
+  voted: new Map(),  // ma réponse aux votes en cours
+  brief: null, agenda: { now: null }, debate: null, decisions: [], groupSets: [],
   chat: [],
   boards: new Map(), // contenu connu des tableaux, pour les miniatures
   online: false,
-  settings: Object.assign({ voice: 1, sfx: 0.6, ambient: false, ptt: local.get('insuffle_ptt') === '1', names: true, mirror: true, selfView: true, quality: 'auto' }, local.json('insuffle_settings', {})),
+  settings: Object.assign({ voice: 1, sfx: 0.6, ambient: false, ptt: local.get('insuffle_ptt') === '1', names: true, mirror: true, selfView: true, quality: 'auto', spatial: null }, local.json('insuffle_settings', {})),
 };
 
 export function saveSettings(patch) { Object.assign(S.settings, patch); local.put('insuffle_settings', S.settings); bus.emit('settings', S.settings); }
@@ -37,9 +40,9 @@ export const itemOfBoard = (boardId) => [...S.furniture.values()].find((f) => { 
 
 export function makePerson(p) {
   return {
-    id: p.socketId, pseudo: p.pseudo, look: { colors: p.colors, hairStyle: p.hairStyle, accessory: p.accessory },
+    id: p.socketId, pid: p.pid, pseudo: p.pseudo, look: { colors: p.colors, hairStyle: p.hairStyle, accessory: p.accessory },
     x: p.x, y: p.y, dx: (p.direction && p.direction.dx) || 0, dy: p.direction ? p.direction.dy : 1, pose: p.pose || 'stand', speed: 0,
-    role: p.role, isAdmin: p.isAdmin, muted: p.isMuted, muteLocked: p.muteLocked, status: p.status, hand: p.handRaised, cam: p.videoMode, broadcasting: p.broadcasting,
+    role: p.role, isAdmin: p.isAdmin, owner: !!p.owner, muted: p.isMuted, muteLocked: p.muteLocked, status: p.status, hand: p.handRaised, cam: p.videoMode, broadcasting: p.broadcasting,
     away: p.disconnected, order: p.joinOrder, joinedAt: p.joinedAt,
     buf: [], speaking: false, level: 0, hears: null, heardBy: null, link: 'new',
   };

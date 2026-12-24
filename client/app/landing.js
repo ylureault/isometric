@@ -50,7 +50,7 @@ all('form.join').forEach((j) => j.addEventListener('submit', async (e) => {
   e.preventDefault(); const i = j.elements.code, box = j.querySelector('.err'), v = i.value.trim(); box.hidden = true;
   if (!v) return i.focus();
   // On accepte aussi un lien collé en entier.
-  const link = v.match(/\/r\/([\w-]+)/) || v.match(/[?&]room=([\w-]+)/); if (link) { location.href = '/r/' + link[1]; return; }
+  const link = v.match(/\/r\/([\w-]+)/) || v.match(/[?&]room=([\w-]+)/); if (link) { location.href = '/r/' + link[1] + (v.match(/#animateur=[0-9a-f]+/i) || [''])[0]; return; }
   busy(j, true, '…'); const r = await api('/api/invite/' + encodeURIComponent(v.toUpperCase())); if (r.error) { busy(j, false); return fail(box, r.error, i); } location.href = r.url;
 }));
 

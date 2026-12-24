@@ -16,6 +16,9 @@ export function ask(event, data) {
 }
 
 const token = () => local.get('creatorToken:' + S.roomId) || undefined;
+const hostKey = () => local.get('hostKey:' + S.roomId) || undefined;
+// Ce navigateur tient-il la salle ? (créée ici, ou ouverte par le lien d'animation)
+export const holdsRoom = (id) => !!(local.get('creatorToken:' + (id || S.roomId)) || local.get('hostKey:' + (id || S.roomId)));
 
 function start() {
   if (socket) return;
@@ -25,11 +28,15 @@ function start() {
   wire();
 }
 
+// Le temps passé sur l'étape se compte ici, sans dépendre de l'heure de l'ordinateur.
+const stamp = (a) => { a = a || { now: null }; if (a.now) a.now.at = performance.now(); return a; };
+
 async function enter() {
   const again = joined && S.me;
-  const r = await ask('join-room', Object.assign({}, joinData, { roomId: S.roomId, creatorToken: token() }, again ? { isMuted: S.me.muted, videoMode: S.me.cam } : {}));
+  const r = await ask('join-room', Object.assign({}, joinData, { roomId: S.roomId, creatorToken: token(), hostKey: hostKey() }, again ? { isMuted: S.me.muted, videoMode: S.me.cam } : {}));
   if (r.error) return r;
   if (r.creatorToken) local.set('creatorToken:' + S.roomId, r.creatorToken);
+  if (r.staleKey) { local.del('hostKey:' + S.roomId); S.staleKey = !r.you.isAdmin; }
   const keep = again ? { x: S.me.x, y: S.me.y, dx: S.me.dx, dy: S.me.dy, pose: S.me.pose } : {};
   S.me = Object.assign(again ? S.me : {}, makePerson(r.you), keep, again ? {} : { fresh: true });
   S.room = r.room; S.room.annexes = r.annexes || []; S.theme = r.theme || {};
@@ -39,6 +46,8 @@ async function enter() {
   S.votes = new Map(r.votes.map((v) => [v.id, v]));
   S.timers = new Map(r.timers.map((t) => [t.id, Object.assign(t, { at: performance.now() })]));
   S.chat = r.chat || [];
+  S.uploadKey = r.uploadKey; S.voteLog = r.voteLog || []; S.voted = new Map(Object.entries(r.voted || {}));
+  S.brief = r.brief || null; S.agenda = stamp(r.agenda); S.debate = r.debate || null; S.decisions = r.decisions || []; S.groupSets = r.groupSets || [];
   S.online = true;
   bus.emit(again ? 'rejoined' : 'joined');
   joined = true;
@@ -69,7 +78,7 @@ const FIELDS = [ // événement → champ de la personne
   ['hand-toggled', (p, d) => { p.hand = d.handRaised; if (d.handRaised) bus.emit('hand', p); }],
   ['status-changed', (p, d) => { p.status = d.status; }],
   ['profile-changed', (p, d) => { p.pseudo = d.pseudo; p.look = { colors: d.colors, hairStyle: d.hairStyle, accessory: d.accessory }; bus.emit('look', p); }],
-  ['role-changed', (p, d) => { p.isAdmin = d.isAdmin; bus.emit('role', p); }],
+  ['role-changed', (p, d) => { p.isAdmin = d.isAdmin; if (d.owner !== undefined) p.owner = d.owner; if (p === S.me && !p.isAdmin) local.del('hostKey:' + S.roomId); if (!d.quiet) bus.emit('role', p); }],
 ];
 
 function wire() {
@@ -103,7 +112,16 @@ function wire() {
   on('share-started', (d) => { S.shares.set(d.socketId, d); bus.emit('shares', d); });
   on('share-stopped', (d) => { if (S.shares.delete(d.socketId)) bus.emit('shares'); });
 
-  for (const e of ['board-put', 'board-remove', 'board-cleared', 'board-meta', 'board-users', 'board-live', 'notes-updated']) on(e, (d) => bus.emit(e, d));
+  on('brief', (d) => { S.brief = d.brief; bus.emit('brief', 'new'); });
+  on('agenda', (d) => { S.agenda = stamp(Object.assign({}, d.steps ? {} : { steps: S.agenda.steps, done: S.agenda.done }, d)); bus.emit('agenda'); });
+  on('debate', (d) => { S.debate = d.debate; bus.emit('debate', d); });
+  on('group-sets', (d) => { S.groupSets = d.sets; bus.emit('group-sets'); });
+  on('decision', (d) => { const at = S.decisions.findIndex((q) => q.id === d.decision.id); if (at >= 0) S.decisions[at] = d.decision; else S.decisions.push(d.decision); bus.emit('decisions', d); });
+  on('decision-removed', (d) => { S.decisions = S.decisions.filter((q) => q.id !== d.id); bus.emit('decisions', {}); });
+  on('vote-logged', (v) => { S.voteLog = S.voteLog.filter((q) => q.id !== v.id).concat(v); bus.emit('vote-log'); });
+  on('vote-forgotten', (d) => { S.voteLog = S.voteLog.filter((q) => q.id !== d.id); bus.emit('vote-log'); });
+
+  for (const e of ['board-shift', 'board-put-many', 'board-remove-many', 'board-put', 'board-remove', 'board-cleared', 'board-meta', 'board-users', 'board-live', 'notes-updated']) on(e, (d) => bus.emit(e, d));
 
   on('vote-created', (v) => { S.votes.set(v.id, v); bus.emit('vote', v, 'new'); });
   on('vote-updated', (v) => { S.votes.set(v.id, v); bus.emit('vote', v, 'update'); });

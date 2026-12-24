@@ -9,6 +9,7 @@ const roomManager = require('./room-manager');
 const mountPages = require('./pages');
 const mountDashboard = require('./dashboard');
 const mountRealtime = require('./realtime');
+const { mountImages } = require('./images');
 const { iceServers } = require('./ice');
 const CONSTANTS = require('../shared/constants');
 
@@ -87,10 +88,12 @@ app.get('/api/invite/:code', (req, res) => {
 
 app.get('/api/ice', (req, res) => res.set('Cache-Control', 'no-store').json({ iceServers: iceServers() }));
 
+mountImages(app, roomManager);
 const dashboard = mountDashboard(app, io, roomManager);
 mountPages(app, roomManager);
 const realtime = mountRealtime(io, roomManager);
 roomManager.setDestroyHook(realtime.releaseRoom);
+roomManager.setLoadHook(realtime.wakeRoom);
 
 app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   res.status(err.status || 500).json({ error: err.status === 413 ? 'too_large' : 'bad_request' });

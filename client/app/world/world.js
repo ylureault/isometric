@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { furnitureGeometry, SURFACES } from './furniture.js';
+import { Camps } from './camps.js';
 import { Room, zoneMesh, glassRoom, Bubble, ZONE_COLORS, DEFS } from './room.js';
 import { Avatar, HEIGHT } from './avatar.js';
 import { Fx } from './fx.js';
@@ -51,6 +52,7 @@ export class World {
     };
     this.items = new Map();   // id → { item, obj, mesh, surf, zone, … }
     this.zoneMeshes = new Map();
+    this.camps = new Camps(); this.scene.add(this.camps.group);
     this.avatars = new Map();
     this.bubbles = [];
     this.boardData = new Map();
@@ -112,8 +114,11 @@ export class World {
     }
     for (const [id, m] of this.zoneMeshes) if (!seen.has(id)) { this.stage.remove(m); m.geometry.dispose(); m.material.dispose(); this.zoneMeshes.delete(id); }
     this.spaceVersion = (this.spaceVersion || 0) + 1;
-    this.soil.dirty([...this.items.values()]);
+    this.soil.dirty([...this.items.values()]); this.camps.move();
   }
+  // Débat mouvant : camps au sol, ou null pour les effacer.
+  setCamps(camps) { this.camps.set(camps, this); }
+  countCamps(n) { this.camps.count(n); }
   _glass(r, gs) {
     if (r.glass) { r.obj.remove(r.glass); r.glass.children.forEach((c) => c.geometry.dispose()); }
     r.obj.position.set(0, 0, 0); r.obj.rotation.y = 0;
@@ -400,7 +405,7 @@ export class World {
     while (this.bubbles.length < gr.length) { const b = new Bubble(); this.bubbles.push(b); this.stage.add(b.mesh); }
     this.bubbles.forEach((b, i) => { const g = gr[i]; b.set(g ? g.people : [], g && g.mine ? this._bubbleColor || '#ffc93c' : '#ffffff', g && g.mine, g ? g.r || this._radius : this._radius, t, dt, !!g); });
 
-    this.soil.update(dt, t, this.theme); this.fx.update(dt);
+    this.soil.update(dt, t, this.theme); this.fx.update(dt); this.camps.update(dt, c.az);
     this.renderer.render(this.scene, this.camera);
   }
 

@@ -14,6 +14,11 @@ import * as rtc from './rtc.js';
 
 const id = decodeURIComponent((location.pathname.match(/\/r\/([^/]+)/) || [])[1] || new URLSearchParams(location.search).get('room') || '');
 const splash = $('#splash');
+// Lien d'animation : la clé voyage après le #, que le navigateur n'envoie jamais au serveur.
+// Elle est rangée ici, puis retirée de la barre d'adresse.
+function keepHostKey() { const m = location.hash.match(/^#animateur=([0-9a-f]{16,64})$/i); if (!m || !id) return false; local.set('hostKey:' + id, m[1].toLowerCase()); return true; }
+keepHostKey();
+addEventListener('hashchange', () => { if (keepHostKey()) location.reload(); });
 
 function stop(title, text, retry) {
   splash.classList.add('stop');
@@ -50,6 +55,7 @@ async function start() {
   const mobile = matchMedia('(pointer: coarse)').matches;
   if (sessionStorage.getItem('insuffle_nouvelle') === id) { sessionStorage.removeItem('insuffle_nouvelle'); setTimeout(invite, 1500); } else if (first) setTimeout(() => toast(mobile ? 'Touchez le sol pour marcher. Approchez-vous de quelqu\'un pour lui parler.' : 'Cliquez au sol pour marcher, ou ' + moveKeys() + '. Approchez-vous de quelqu\'un pour lui parler.', { icon: 'walk', time: 9000 }), 1400);
   if (S.me.hand) S.me.hand = false;
+  if (S.staleKey) toast('Ce lien d\'animation a été changé. Demandez le nouveau à la personne qui tient la salle.', { icon: 'crown', time: 9000 });
   // Pour les tests et le dépannage.
   window.INSUFFLE.app = { S, game, rtc, media, net, hud, bus, goTo, goToPerson, sees, emit, ask };
 }

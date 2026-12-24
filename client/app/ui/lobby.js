@@ -1,7 +1,7 @@
 // Le hall : on se voit en 3D, on vérifie son micro, on entre.
 
 import { S, bus, Space } from '../state.js';
-import { join, resume } from '../net.js';
+import { join, resume, holdsRoom } from '../net.js';
 import { game, mount, enterWorld } from '../game.js';
 import { LOOKS, DEFAULT_LOOK, randomLook } from '../world/palette.js';
 import { media, openMic, setMicOn, openCam, closeCam, measure, EXPLAIN } from '../media.js';
@@ -69,7 +69,7 @@ export async function lobby(roomId, info) {
   const editor = lookEditor(look, (l) => { a.setLook(l); saveLook(l); });
   const form = el('form.lobby', {},
     el('a.lobby-back', { href: '/', title: 'Retour à l\'accueil' }, ic('undo', 16), 'Accueil'),
-    el('div.lobby-head', {}, el('h1', {}, info.name), el('p', {}, info.closed ? 'Cette salle est fermée.' : info.participantCount ? (info.participantCount > 1 ? info.participantCount + ' personnes sont déjà là.' : 'Une personne est déjà là.') : 'Personne pour l\'instant. Vous ouvrez le bal.')),
+    el('div.lobby-head', {}, el('h1', {}, info.name), el('p', {}, info.closed ? 'Cette salle est fermée.' : info.participantCount ? (info.participantCount > 1 ? info.participantCount + ' personnes sont déjà là.' : 'Une personne est déjà là.') : 'Personne pour l\'instant. Vous ouvrez le bal.'), holdsRoom(roomId) ? el('p.host', {}, ic('crown', 14), 'Vous entrez pour animer.') : null),
     el('label.field', {}, el('span', {}, 'Comment vous appelle-t-on ?'), name), passRow,
     el('div.avs', {}, micB, camB), cam, note,
     el('details', { open: !local.json('insuffle_avatar', null) && innerWidth > 860 }, el('summary', {}, el('span', {}, 'Votre personnage'), el('button.link', { type: 'button', onclick: (e) => { e.preventDefault(); editor.random(); a.play('jump'); } }, 'Au hasard')), editor),
@@ -80,7 +80,7 @@ export async function lobby(roomId, info) {
 
   const ERR = { room_not_found: 'Cette salle n\'existe plus.', room_locked: 'La salle est verrouillée. Demandez à la personne qui l\'anime de l\'ouvrir.', kicked: 'Vous avez été retiré de cette salle. Réessayez plus tard.', room_full: 'La salle est pleine.', offline: 'Pas de connexion au serveur. Vérifiez votre réseau, puis réessayez.', timeout: 'Le serveur met du temps à répondre. Réessayez.', room_closed: 'La personne qui anime a fermé cette salle.' };
   const need = (r) => { err.hidden = false; err.textContent = r; form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake'); };
-  if (info.hasPassword && !local.get('creatorToken:' + roomId)) { passRow.hidden = false; }
+  if (info.hasPassword && !holdsRoom(roomId)) { passRow.hidden = false; }
 
   return new Promise((done) => {
     let busy = false, reopen = false;
@@ -91,7 +91,7 @@ export async function lobby(roomId, info) {
       const r = await join(roomId, { pseudo, colors: look.colors, hairStyle: look.hairStyle, accessory: look.accessory, password: pass.value || undefined, isMuted: !micOn || !media.mic, videoMode: !!media.cam, reopen });
       busy = false; enter.classList.remove('busy'); enter.querySelector('span').textContent = 'Entrer dans la salle';
       if (r.error === 'invalid_password') { const had = !passRow.hidden && pass.value; passRow.hidden = false; need(had ? 'Ce n\'est pas le bon mot de passe.' : 'Cette salle demande un mot de passe.'); pass.focus(); pass.select(); return; }
-      if (r.error === 'room_closed' && r.canReopen) { reopen = true; enter.querySelector('span').textContent = 'Rouvrir la salle et entrer'; need('Vous aviez fermé cette salle. Vous pouvez la rouvrir.'); return; }
+      if (r.error === 'room_closed' && r.canReopen) { reopen = true; enter.querySelector('span').textContent = 'Rouvrir la salle et entrer'; need('Cette salle a été fermée. Vous pouvez la rouvrir.'); return; }
       if (r.error) { need(ERR[r.error] || 'Impossible d\'entrer pour le moment. Réessayez.'); return; }
       local.put('insuffle_session', { pseudo, mic: micOn, cam: !!media.cam, colors: look.colors });
       saveLook(look); offs.forEach((f) => f()); removeEventListener('resize', inset); game.lobbyDraw = null;

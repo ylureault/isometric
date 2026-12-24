@@ -25,7 +25,7 @@ export class Board {
     this.iso = el('button.btn.sm', { title: 'Réfléchir seul : les post-it des autres sont cachés pour vous', onclick: () => { this.isolated = !this.isolated; this.iso.classList.toggle('on', this.isolated); this.paint(); toast(this.isolated ? 'Vous ne voyez plus que vos post-it. Personne d\'autre n\'est affecté.' : 'Tous les post-it sont de retour.'); } }, ic('eyeOff', 16), 'Isoloir');
     this.root = el('div.board', { hidden: true, role: 'dialog', 'aria-label': 'Tableau' },
       el('header', {}, this.title, this.users, el('span.grow'), this.voteLabel, this.iso, el('button.btn.sm', { onclick: (e) => this.templates(e.currentTarget) }, ic('template', 16), 'Modèles'), iconButton('image', 'Télécharger en image', () => this.png()), iconButton('trash', 'Tout effacer', () => this.clear()), el('button.btn.primary.sm', { onclick: () => this.close() }, 'Revenir à la salle')),
-      this.stage, this.tools, this.colors, el('div.board-zoom', {}, this.undoB, this.redoB, el('i.sep'), iconButton('minus', 'Dézoomer', () => this.zoom(1 / 1.25)), this.zoomLabel, iconButton('plus', 'Zoomer', () => this.zoom(1.25))));
+      this.stage, this.top = el('div.board-top'), this.tools, this.colors, el('div.board-zoom', {}, this.undoB, this.redoB, el('i.sep'), iconButton('minus', 'Dézoomer', () => this.zoom(1 / 1.25)), this.zoomLabel, iconButton('plus', 'Zoomer', () => this.zoom(1.25))));
     root.append(this.root);
     this.sendLive = throttle((x, y, stroke) => emitLive('board-live', { boardId: this.id, x, y, stroke }), 60);
     this.bind();
@@ -39,7 +39,7 @@ export class Board {
   get data() { return boardData(this.id); }
   async open(item) {
     this.close(true); this.id = boardIdOf(item); this.item = item; const d = Environments.furnitureTypes[item.type];
-    this.root.hidden = false; document.body.dataset.modal = 'board'; document.body.classList.add('boarding'); this.selected = null; this.undoStack = []; this.redoStack = []; this.live.clear();
+    this.root.hidden = false; document.body.dataset.modal = 'board'; document.body.classList.add('boarding'); bus.emit('board-shown', this.top); this.selected = null; this.undoStack = []; this.redoStack = []; this.live.clear();
     this.pick(d.isPostItBoard ? 'postit' : 'pen'); this.name(); this.size(); await this.load(); this.fitAll(true);
   }
   async load() { const id = this.id, r = await ask('board-open', { boardId: id }); if (id !== this.id) return; if (r.error) { toast('Ce tableau ne s\'ouvre pas pour le moment.', { kind: 'bad' }); this.close(); return; } S.boards.set(id, r.board); this.votes = r.votesUsed || 0; this.who(r.users); this.name(); this.paint(); boardChanged(id); }

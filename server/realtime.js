@@ -40,8 +40,17 @@ module.exports = function mountRealtime(io, rm) {
   function endVote(roomId, voteId) {
     stop(voteTimeouts, roomId + '/' + voteId);
     const results = rm.endVote(roomId, voteId);
-    if (results) io.to(roomId).emit('vote-ended', results);
+    if (results) { io.to(roomId).emit('vote-ended', results); logged(roomId, voteId); }
     return results;
+  }
+  // Le résultat gardé rejoint la liste chez tout le monde.
+  function logged(roomId, id) { const v = rm.rooms.get(roomId).voteLog.find((o) => o.id === id); if (v) io.to(roomId).emit('vote-logged', v); }
+  function armVote(room, v) { voteTimeouts.set(room.id + '/' + v.id, setTimeout(() => endVote(room.id, v.id), rm.serializeVote(v).endsIn * 1000).unref()); }
+
+  // Une salle relue sur le disque retrouve son vote et son minuteur en cours.
+  function wakeRoom(room) {
+    for (const v of room.votes.values()) if (v.active) armVote(room, v);
+    for (const id of room.timers.keys()) armTimer(room.id, id);
   }
 
   function releaseRoom(room) {
@@ -75,6 +84,10 @@ module.exports = function mountRealtime(io, rm) {
     const all = (event, data) => io.to(roomId).emit(event, data);
     const others = (event, data) => socket.to(roomId).emit(event, data);
     const inRoom = (sid) => { const r = rm.rooms.get(roomId); return typeof sid === 'string' && !!(r && r.participants.has(sid)); };
+    const toAdmins = (event, data) => { for (const p of rm.rooms.get(roomId).participants.values()) if (p.isAdmin) io.to(p.socketId).emit(event, data); };
+    // Chacun sait à quelle étape on en est ; les animateurs voient tout le déroulé.
+    const sendAgenda = () => { const r = rm.rooms.get(roomId); all('agenda', rm.agendaView(r)); toAdmins('agenda', rm.agendaView(r, true)); };
+    const cancelled = (id) => { if (id) { stop(timerTimeouts, roomId + '/' + id); all('timer-cancelled', { timerId: id }); } };
     const relay = (sid, event, data) => { if (inRoom(sid)) io.to(sid).emit(event, Object.assign(data, { from: socket.id })); };
 
     function leave() {
@@ -128,6 +141,16 @@ module.exports = function mountRealtime(io, rm) {
         votes: [...room.votes.values()].filter((v) => v.active).map((v) => rm.serializeVote(v)),
         timers: [...room.timers.values()].filter((t) => t.running).map((t) => rm.serializeTimer(t)),
         creatorToken: r.creatorToken,
+        staleKey: r.staleKey,
+        uploadKey: p.uploadKey,
+        voteLog: room.voteLog,
+        // Ce que j'ai déjà répondu : après un rechargement, ma réponse est toujours cochée.
+        voted: Object.fromEntries([...room.votes.values()].filter((v) => v.active && v.voters.has(p.clientId || socket.id)).map((v) => [v.id, v.voters.get(p.clientId || socket.id)])),
+        brief: room.brief,
+        agenda: rm.agendaView(room, p.isAdmin),
+        debate: room.debate,
+        decisions: room.decisions,
+        groupSets: p.isAdmin ? room.groupSets : [],
       };
     }, { outside: true });
 
@@ -195,12 +218,15 @@ module.exports = function mountRealtime(io, rm) {
 
     on('promote-admin', (d) => {
       const r = rm.promoteAdmin(roomId, socket.id, d.targetSocketId);
-      if (r.success) all('role-changed', { socketId: d.targetSocketId, isAdmin: true, pseudo: r.pseudo });
+      if (r.success) {
+        all('role-changed', { socketId: d.targetSocketId, isAdmin: true, pseudo: r.pseudo });
+        const room = rm.rooms.get(roomId); io.to(d.targetSocketId).emit('agenda', rm.agendaView(room, true)); io.to(d.targetSocketId).emit('group-sets', { sets: room.groupSets });
+      }
       return r;
     });
     on('demote-admin', (d) => {
       const r = rm.demoteAdmin(roomId, socket.id, d.targetSocketId);
-      if (r.success) all('role-changed', { socketId: d.targetSocketId, isAdmin: false, pseudo: r.pseudo });
+      if (r.success) all('role-changed', { socketId: d.targetSocketId, isAdmin: false, owner: false, pseudo: r.pseudo });
       return r;
     });
     on('kick-participant', (d) => {
@@ -210,6 +236,13 @@ module.exports = function mountRealtime(io, rm) {
       detach(d.targetSocketId, 'kicked', { reason: r.reason });
       all('participant-left', { socketId: d.targetSocketId, pseudo: r.participant.pseudo, kicked: true });
       return { success: true };
+    });
+    // Le lien d'animation : seuls ceux qui tiennent la salle le voient et le changent.
+    on('host-link', () => { const key = rm.hostKeyOf(roomId, socket.id); return key ? { success: true, hostKey: key } : { error: 'not_creator' }; });
+    on('renew-host-link', () => {
+      const r = rm.renewHostKey(roomId, socket.id);
+      if (r.success) for (const sid of r.changed) all('role-changed', { socketId: sid, isAdmin: true, owner: false, quiet: true });
+      return r.success ? { success: true, hostKey: r.hostKey } : r;
     });
     on('close-room', () => {
       const r = rm.closeRoom(roomId, socket.id);
@@ -325,6 +358,24 @@ module.exports = function mountRealtime(io, rm) {
       if (r.success) all('board-cleared', { boardId: d.boardId });
       return r;
     });
+    // Plusieurs éléments d'un coup : un seul message, un seul effet chez les autres.
+    on('board-shift', (d) => {
+      const r = rm.shiftBoardItems(roomId, d.boardId, d.refs, d.dx, d.dy);
+      if (!r) return { error: 'refused' };
+      if (r.refs.length) boardEvent('board-shift', d, r);
+      return { success: true };
+    }, { rate: CONSTANTS.RATE_LIMIT_STROKE });
+    on('board-put-many', (d) => {
+      const p = me(), items = [];
+      for (const q of (Array.isArray(d.items) ? d.items : []).slice(0, 1000)) { const item = q && rm.putBoardItem(roomId, d.boardId, q.kind, q.item, p && p.pseudo); if (item) items.push({ kind: q.kind, item }); }
+      if (items.length) boardEvent('board-put-many', d, { items });
+      return items.length ? { success: true, items } : { error: 'refused' };
+    });
+    on('board-remove-many', (d) => {
+      const refs = (Array.isArray(d.refs) ? d.refs : []).slice(0, 1000).filter((q) => q && rm.removeBoardItem(roomId, d.boardId, q.kind, q.id)).map((q) => ({ kind: q.kind, id: q.id }));
+      if (refs.length) boardEvent('board-remove-many', d, { refs });
+      return { success: true };
+    });
     // Curseurs et traits en cours : éphémères, perdus sans regret si le réseau rame.
     on('board-live', (d) => {
       const r = rm.rooms.get(roomId), wb = r && r.whiteboards.get(d.boardId);
@@ -345,8 +396,7 @@ module.exports = function mountRealtime(io, rm) {
       const r = rm.createVote(roomId, socket.id, d);
       if (r.error) return r;
       all('vote-created', r.vote);
-      const id = roomId;
-      voteTimeouts.set(id + '/' + r.vote.id, setTimeout(() => endVote(id, r.vote.id), r.vote.endsIn * 1000).unref());
+      const room = rm.rooms.get(roomId); armVote(room, room.votes.get(r.vote.id));
       return r;
     });
     on('cast-vote', (d) => {
@@ -380,6 +430,43 @@ module.exports = function mountRealtime(io, rm) {
       if (r.success) { stop(timerTimeouts, roomId + '/' + d.timerId); all('timer-cancelled', { timerId: d.timerId }); }
       return r;
     });
+
+    /* ---- La séance : consigne, déroulé, groupes, débat, décisions ---- */
+
+    on('forget-vote', (d) => { const r = rm.forgetVote(roomId, socket.id, d.id); if (r.success) all('vote-forgotten', { id: d.id }); return r; });
+    on('set-brief', (d) => {
+      const r = rm.setBrief(roomId, socket.id, d.text);
+      if (r.success) all('brief', { brief: r.brief });
+      return r;
+    });
+    on('set-agenda', (d) => {
+      const r = rm.setAgenda(roomId, socket.id, d.steps);
+      if (r.success) { cancelled(r.cancelled); sendAgenda(); }
+      return r;
+    });
+    on('go-step', (d) => {
+      const r = rm.goStep(roomId, socket.id, d.id || null);
+      if (r.error) return r;
+      cancelled(r.cancelled); sendAgenda(); all('brief', { brief: r.brief });
+      if (r.timer) { all('timer-changed', r.timer); armTimer(roomId, r.timer.id); }
+      return { success: true };
+    });
+    for (const [event, fn] of [['save-groups', (d) => rm.saveGroups(roomId, socket.id, d)], ['remove-groups', (d) => rm.removeGroups(roomId, socket.id, d.id)]]) {
+      on(event, (d) => { const r = fn(d); if (r.success) toAdmins('group-sets', { sets: rm.rooms.get(roomId).groupSets }); return r; });
+    }
+    on('start-debate', (d) => {
+      const before = (rm.rooms.get(roomId).debate || {}).id, r = rm.startDebate(roomId, socket.id, d);
+      if (r.success) { if (before) logged(roomId, before); all('debate', { debate: r.debate }); }
+      return r;
+    });
+    on('end-debate', () => {
+      const r = rm.endDebate(roomId, socket.id);
+      if (r.success) { all('debate', { debate: null, result: r.result }); logged(roomId, r.result.id); }
+      return r;
+    });
+    on('put-decision', (d) => { const r = rm.putDecision(roomId, socket.id, d); if (r.success) all('decision', { decision: r.decision, fresh: !!r.fresh }); return r; });
+    on('remove-decision', (d) => { const r = rm.removeDecision(roomId, socket.id, d.id); if (r.success) all('decision-removed', { id: d.id }); return r; });
+    on('report', () => rm.reportData(roomId, socket.id), { rate: 3 });
 
     on('toggle-hand', () => {
       const r = rm.toggleRaisedHand(roomId, socket.id);
@@ -432,7 +519,7 @@ module.exports = function mountRealtime(io, rm) {
         if (!q) continue;
         t.x = q.x; t.y = q.y; t.pose = 'stand'; t.isWalking = false;
         taken.push(q);
-        applied.push({ socketId: mv.socketId, x: q.x, y: q.y });
+        applied.push({ socketId: mv.socketId, x: q.x, y: q.y, note: typeof mv.note === 'string' ? mv.note.slice(0, 200) : undefined });
       }
       const reason = typeof d.reason === 'string' ? d.reason.slice(0, 120) : null;
       all('participants-teleported', { moves: applied, reason });
@@ -474,5 +561,5 @@ module.exports = function mountRealtime(io, rm) {
     });
   });
 
-  return { releaseRoom, boardIdOf };
+  return { releaseRoom, wakeRoom, boardIdOf };
 };
