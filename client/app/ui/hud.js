@@ -167,6 +167,9 @@ export function mountHud() {
   let off = 0; bus.on('offline', () => { off = setTimeout(() => { banner.hidden = false; fill(banner, el('i.spin'), 'Connexion perdue. On vous reconnecte…'); }, 1200); }); bus.on('rejoined', () => { clearTimeout(off); if (!banner.hidden) { banner.hidden = true; toast('Vous êtes de retour.', { icon: 'check' }); } });
   bus.on('ended', (d) => ended(d));
   // Devant un tableau, la consigne et le temps restent sous les yeux.
+  // Un fichier lâché hors d'un tableau ne doit pas faire quitter la salle.
+  addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); if (!e.target.closest || !e.target.closest('.board')) e.dataTransfer.dropEffect = 'none'; } });
+  addEventListener('drop', (e) => { if (e.dataTransfer && e.dataTransfer.files.length) e.preventDefault(); });
   bus.on('board-shown', (slot) => slot.append(timers, brief)); bus.on('board-closed', () => { ctx.after(timers, brief); });
 
   /* ---- Raccourcis ---- */

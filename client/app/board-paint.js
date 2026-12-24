@@ -46,6 +46,7 @@ export function bounds(board) {
   }
   for (const t of board.texts) { inc(t.x, t.y); inc(t.x + String(t.text || '').length * (t.size || 28) * 0.5, t.y + (t.size || 28) * 1.3); }
   for (const p of board.postits) { inc(p.x, p.y); inc(p.x + (p.w || 180), p.y + (p.h || 150)); }
+  for (const p of board.images || []) { inc(p.x, p.y); inc(p.x + p.w, p.y + p.h); }
   return x0 === Infinity ? null : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 // Cadrage qui montre tout le contenu.
@@ -82,6 +83,33 @@ export function paintStroke(ctx, s) {
   if (p.length > 1) ctx.lineTo(p[p.length - 1].x, p[p.length - 1].y);
   ctx.stroke();
 }
+
+/* ================= Images ================= */
+
+// Chaque fichier n'est chargé qu'une fois. En attendant, un cadre gris tient sa place.
+const cache = new Map(); let root = '', onready = null;
+export function imagesFrom(url, ready) { if (url !== root) cache.clear(); root = url; onready = ready; }
+export function picture(file) {
+  let p = cache.get(file); if (p) return p;
+  p = { ok: false, bad: false, tries: 0 }; cache.set(file, p);
+  p.done = new Promise((end) => {
+    const load = () => {
+      const im = new Image(); im.decoding = 'async';
+      im.onload = () => { const k = Math.min(1, 440 / Math.max(im.naturalWidth, im.naturalHeight, 1)), c = document.createElement('canvas'); c.width = Math.max(1, im.naturalWidth * k); c.height = Math.max(1, im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); p.img = im; p.small = c; p.ok = true; p.bad = false; end(true); if (onready) onready(file); };
+      im.onerror = () => { p.bad = true; if (onready) onready(file); if (++p.tries < 4) setTimeout(load, 1500 * p.tries); else end(false); };
+      im.src = root + file;
+    }; load();
+  });
+  return p;
+}
+export const pictures = (board) => Promise.all((board.images || []).map((i) => picture(i.file).done));
+function paintImage(ctx, i, scale, thumb) {
+  const p = picture(i.file);
+  if (p.ok) { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(thumb && Math.max(i.w, i.h) * scale < 480 ? p.small : p.img, i.x, i.y, i.w, i.h); return; }
+  ctx.fillStyle = '#eceef4'; ctx.fillRect(i.x, i.y, i.w, i.h); if (thumb) return;
+  ctx.fillStyle = '#8f97ad'; ctx.font = `600 ${Math.max(12, Math.min(20, i.w / 14))}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.bad ? 'Image indisponible' : 'Chargement…', i.x + i.w / 2, i.y + i.h / 2);
+}
+
 function paintTemplate(ctx, id) {
   const t = TEMPLATES[id]; if (!t) return;
   for (const [x, y, w, h, title, color] of t.cells) {
@@ -90,13 +118,12 @@ function paintTemplate(ctx, id) {
     ctx.font = `800 26px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; if (title) ctx.fillText(title, x + 32, y + 30);
   }
 }
-export function paintPostit(ctx, p, selected) {
+export function paintPostit(ctx, p) {
   const w = p.w || 180, h = p.h || 150;
   ctx.save(); ctx.translate(p.x, p.y);
   ctx.shadowColor = 'rgba(25,30,60,.22)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
   ctx.fillStyle = p.color || '#FFE066'; ctx.beginPath(); ctx.roundRect(0, 0, w, h, 5); ctx.fill();
   ctx.shadowColor = 'transparent';
-  if (selected) { ctx.strokeStyle = '#3b6ff0'; ctx.lineWidth = 3; ctx.stroke(); }
   if (!p.editing) {
     const f = postitText(ctx, { text: p.text, w, h });
     ctx.fillStyle = '#22253a'; ctx.font = `600 ${f.size}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
@@ -122,6 +149,7 @@ export function paintBoard(ctx, board, view, w, h, o) {
     for (let x = ((view.x % (g * view.s)) + g * view.s) % (g * view.s); x < w; x += g * view.s) for (let y = ((view.y % (g * view.s)) + g * view.s) % (g * view.s); y < h; y += g * view.s) ctx.fillRect(x - 0.8, y - 0.8, 1.6, 1.6);
   }
   ctx.setTransform(k * view.s, 0, 0, k * view.s, k * view.x, k * view.y);
+  for (const i of board.images || []) paintImage(ctx, i, k * view.s, !o.dots && !o.full);
   paintTemplate(ctx, board.template);
   for (const s of board.strokes) if (s.type === 'circle') paintStroke(ctx, s);
   for (const s of board.strokes) if (s.type !== 'circle') paintStroke(ctx, s);
@@ -129,9 +157,8 @@ export function paintBoard(ctx, board, view, w, h, o) {
     if (t.editing) continue;
     ctx.font = `600 ${t.size || 28}px ${FONT}`; ctx.fillStyle = inkOf(t.color); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     String(t.text || '').split('\n').forEach((l, i) => ctx.fillText(l, t.x, t.y + i * (t.size || 28) * 1.25));
-    if (o.selected === t.id) { const m = textBox(ctx, t); ctx.strokeStyle = '#3b6ff0'; ctx.lineWidth = 2 / view.s; ctx.strokeRect(m.x - 6, m.y - 4, m.w + 12, m.h + 8); }
   }
-  for (const p of board.postits) paintPostit(ctx, p, o.selected === p.id);
+  for (const p of board.postits) paintPostit(ctx, p);
 }
 export function textBox(ctx, t) {
   ctx.font = `600 ${t.size || 28}px ${FONT}`;

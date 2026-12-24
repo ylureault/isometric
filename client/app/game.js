@@ -7,6 +7,7 @@ import { Overlay } from './world/overlay.js';
 import { media, measure } from './media.js';
 import * as rtc from './rtc.js';
 import { play } from './sound.js';
+import { imagesFrom } from './board-paint.js';
 import { clamp, damp, isTyping } from './util.js';
 
 const DEFS = Environments.furnitureTypes;
@@ -441,13 +442,17 @@ bus.on('tracks', () => { if (S.me && game.mode !== 'lobby') refreshShares(); });
 /* ================= Miniatures des tableaux ================= */
 
 async function refreshBoard(it) { const id = boardIdOf(it); if (!S.boards.has(id)) { const r = await ask('board-peek', { boardId: id }); if (r.success) S.boards.set(id, r.board); } game.world.paintBoard(it.id, S.boards.get(id)); }
-async function refreshBoards() { S.boards.clear(); for (const it of S.furniture.values()) if (DEFS[it.type] && DEFS[it.type].isBoard) await refreshBoard(it); }
+async function refreshBoards() { S.boards.clear(); imagesFrom('/images/' + encodeURIComponent(S.roomId) + '/', () => { bus.emit('picture'); for (const [id, d] of S.boards) if (d && d.images && d.images.length) boardChanged(id); }); for (const it of S.furniture.values()) if (DEFS[it.type] && DEFS[it.type].isBoard) await refreshBoard(it); }
 const dirty = new Set(); let paintTimer = 0;
 export function boardChanged(boardId) { dirty.add(boardId); if (!paintTimer) paintTimer = setTimeout(() => { paintTimer = 0; for (const it of S.furniture.values()) if (DEFS[it.type] && DEFS[it.type].isBoard && dirty.has(boardIdOf(it))) game.world.paintBoard(it.id, S.boards.get(boardIdOf(it))); dirty.clear(); }, 350); }
-export const boardData = (id) => { if (!S.boards.get(id)) S.boards.set(id, { id, strokes: [], texts: [], postits: [], template: null, title: null }); return S.boards.get(id); };
-bus.on('board-put', (d) => { const b = boardData(d.boardId), l = b[d.kind], i = l.findIndex((o) => o.id === d.item.id); if (i >= 0) l[i] = d.item; else l.push(d.item); boardChanged(d.boardId); });
+export const boardData = (id) => { if (!S.boards.get(id)) S.boards.set(id, { id, strokes: [], texts: [], postits: [], images: [], template: null, title: null }); return S.boards.get(id); };
+const placeItem = (b, kind, it) => { const l = b[kind], i = l.findIndex((o) => o.id === it.id); if (i >= 0) l[i] = it; else l.push(it); };
+bus.on('board-put', (d) => { placeItem(boardData(d.boardId), d.kind, d.item); boardChanged(d.boardId); });
+bus.on('board-put-many', (d) => { const b = boardData(d.boardId); for (const q of d.items) placeItem(b, q.kind, q.item); boardChanged(d.boardId); });
+bus.on('board-remove-many', (d) => { const b = boardData(d.boardId); for (const k of ['strokes', 'texts', 'postits', 'images']) { const gone = new Set(d.refs.filter((r) => r.kind === k).map((r) => r.id)); if (gone.size) b[k] = b[k].filter((o) => !gone.has(o.id)); } boardChanged(d.boardId); });
+bus.on('board-shift', (d) => { Space.shiftMany(boardData(d.boardId), d.refs, d.dx, d.dy); boardChanged(d.boardId); });
 bus.on('board-remove', (d) => { const b = boardData(d.boardId); b[d.kind] = b[d.kind].filter((o) => o.id !== d.id); boardChanged(d.boardId); });
-bus.on('board-cleared', (d) => { const b = boardData(d.boardId); b.strokes = []; b.texts = []; b.postits = []; b.template = null; boardChanged(d.boardId); });
+bus.on('board-cleared', (d) => { const b = boardData(d.boardId); b.strokes = []; b.texts = []; b.postits = []; b.images = []; b.template = null; boardChanged(d.boardId); });
 bus.on('board-meta', (d) => { Object.assign(boardData(d.boardId), { template: d.template, title: d.title }); boardChanged(d.boardId); });
 
 /* ================= Objet à portée (touche E) ================= */

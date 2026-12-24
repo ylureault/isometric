@@ -846,7 +846,11 @@ class RoomManager {
         if (kind !== 'strokes') return null;
         list.splice(0, Math.ceil(cap * 0.1)); // un vieux trait cède la place
       }
-      if (kind === 'postits') { clean.votes = 0; if (author) clean.pseudo = author; }
+      if (kind === 'postits') {
+        // Un post-it supprimé puis remis (« annuler ») retrouve ses votes et son auteur.
+        const old = wb.trash && wb.trash.get(clean.id);
+        clean.votes = old ? old.votes || 0 : 0; if (old) { clean.voters = old.voters; clean.pseudo = old.pseudo; wb.trash.delete(clean.id); } else if (author) clean.pseudo = author;
+      }
       list.push(clean);
     }
     this._persist(roomId);
@@ -856,9 +860,10 @@ class RoomManager {
   removeBoardItem(roomId, wbId, kind, id) {
     const wb = this.board(roomId, wbId);
     if (!wb || !BOARD_KINDS.includes(kind)) return false;
-    const before = wb[kind].length;
-    wb[kind] = wb[kind].filter((o) => o.id !== id);
-    if (wb[kind].length === before) return false;
+    const gone = wb[kind].find((o) => o.id === id);
+    if (!gone) return false;
+    wb[kind] = wb[kind].filter((o) => o !== gone);
+    if (kind === 'postits') { wb.trash = wb.trash || new Map(); wb.trash.set(id, gone); if (wb.trash.size > 300) wb.trash.delete(wb.trash.keys().next().value); }
     this._persist(roomId);
     return true;
   }
@@ -868,14 +873,7 @@ class RoomManager {
     const wb = this.board(roomId, wbId);
     if (!wb || !Array.isArray(refs) || !isFinite(dx) || !isFinite(dy)) return null;
     dx = clamp(Number(dx), -20000, 20000); dy = clamp(Number(dy), -20000, 20000);
-    const moved = [];
-    for (const r of refs.slice(0, 1000)) {
-      if (!r || !BOARD_KINDS.includes(r.kind)) continue;
-      const at = wb[r.kind].findIndex((o) => o.id === r.id);
-      if (at < 0) continue;
-      wb[r.kind][at] = Space.shiftItem(r.kind, wb[r.kind][at], dx, dy);
-      moved.push({ kind: r.kind, id: r.id });
-    }
+    const moved = Space.shiftMany(wb, refs.slice(0, 1000), dx, dy);
     if (moved.length) this._persist(roomId);
     return { refs: moved, dx, dy };
   }
@@ -918,7 +916,7 @@ class RoomManager {
     if (error) return { error };
     const wb = this.board(roomId, wbId);
     if (!wb) return { error: 'whiteboard_not_found' };
-    wb.strokes = []; wb.texts = []; wb.postits = []; wb.images = [];
+    wb.strokes = []; wb.texts = []; wb.postits = []; wb.images = []; wb.trash = null;
     this._persist(roomId);
     return { success: true };
   }
@@ -1237,7 +1235,7 @@ function cleanBoardItem(kind, it) {
   if (kind === 'postits') {
     return { id, text: String(it.text || '').slice(0, 1000), x: n(it.x), y: n(it.y), w: clamp(n(it.w, 180), 100, 800), h: clamp(n(it.h, 150), 80, 800), color: color(it.color, '#FFE066'), pseudo: String(it.pseudo || '').slice(0, 30), votes: 0 };
   }
-  if (kind === 'images') return typeof it.file === 'string' && IMAGE_NAME.test(it.file) ? { id, file: it.file, x: n(it.x), y: n(it.y), w: clamp(n(it.w, 400), 20, 6000), h: clamp(n(it.h, 300), 20, 6000), pseudo: String(it.pseudo || '').slice(0, 30) } : null;
+  if (kind === 'images') return typeof it.file === 'string' && IMAGE_NAME.test(it.file) ? { id, file: it.file, x: n(it.x), y: n(it.y), w: clamp(n(it.w, 400), 20, 6000), h: clamp(n(it.h, 300), 20, 6000), locked: it.locked ? true : undefined, pseudo: String(it.pseudo || '').slice(0, 30) } : null;
   if (kind === 'texts') return { id, text: String(it.text || '').slice(0, 1000), x: n(it.x), y: n(it.y), size: clamp(n(it.size, 28), 10, 120), color: color(it.color, '#1d2138') };
   const base = { id, type: ['pen', 'shape', 'circle'].includes(it.type) ? it.type : 'pen', color: color(it.color, '#1d2138'), width: clamp(num(it.width, 3), 1, 60) };
   if (it.pseudo) base.pseudo = String(it.pseudo).slice(0, 30);

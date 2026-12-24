@@ -576,6 +576,23 @@
     return Object.assign({}, s, { points: s.points.map((p) => ({ x: r(p.x + dx), y: r(p.y + dy) })) });
   }
 
+  // Plusieurs éléments d'un tableau d'un coup. Post-it et images passent devant
+  // les autres, dans leur ordre. Rend ceux qui ont vraiment bougé.
+  function shiftMany(board, refs, dx, dy) {
+    const moved = [], by = { strokes: new Set(), texts: new Set(), postits: new Set(), images: new Set() };
+    for (const r of refs) if (r && Object.hasOwn(by, String(r.kind))) by[r.kind].add(r.id);
+    for (const kind of Object.keys(by)) {
+      if (!by[kind].size || !board[kind]) continue;
+      const rest = [], front = [], top = kind === 'postits' || kind === 'images';
+      for (const it of board[kind]) {
+        if (!by[kind].has(it.id)) { rest.push(it); continue; }
+        moved.push({ kind, id: it.id }); (top ? front : rest).push(shiftItem(kind, it, dx, dy));
+      }
+      board[kind] = rest.concat(front);
+    }
+    return moved;
+  }
+
   // Débat mouvant : la grande pièce se partage en camps, d'ouest en est.
   const CAMP = 0.16; // demi-largeur de « entre les deux », en part de la pièce
   function camps(debate, gs) {
@@ -631,5 +648,5 @@
     return all.filter((f) => out.includes(f));
   }
 
-  return { shiftItem, camps, camp, annexBox, annexSpot, annexLayout, wings, place, freeDoors, relocate, doorLanes, blocksDoor, keepIn, homeOf, boundsOf, sealed, ANNEX_SIZES, MAX_ANNEXES, GAP, layout, BODY, WALL, DOORWAY, STAGE_H, TABLE_BUBBLE, build, hearing, clusters, footprint, doorSide, doorPoint, roomWalls, solids, seatsOf, overlapsZone };
+  return { shiftItem, shiftMany, camps, camp, annexBox, annexSpot, annexLayout, wings, place, freeDoors, relocate, doorLanes, blocksDoor, keepIn, homeOf, boundsOf, sealed, ANNEX_SIZES, MAX_ANNEXES, GAP, layout, BODY, WALL, DOORWAY, STAGE_H, TABLE_BUBBLE, build, hearing, clusters, footprint, doorSide, doorPoint, roomWalls, solids, seatsOf, overlapsZone };
 });

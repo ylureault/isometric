@@ -214,7 +214,7 @@ export class World {
   // Miniature en direct d'un tableau de la salle.
   paintBoard(itemId, board) {
     const r = this.items.get(itemId); if (!r || !r.canvas) return;
-    const w = r.canvas.width, h = r.canvas.height, g = r.canvas.getContext('2d'), empty = !board || !(board.strokes.length || board.texts.length || board.postits.length || board.template);
+    const w = r.canvas.width, h = r.canvas.height, g = r.canvas.getContext('2d'), empty = !board || !(board.strokes.length || board.texts.length || board.postits.length || (board.images || []).length || board.template);
     if (empty) {
       paintBoard(g, { strokes: [], texts: [], postits: [] }, { x: 0, y: 0, s: 1 }, w, h);
       const cols = ['#ffe066', '#ff9f7d', '#9ad6c4', '#a9c4f5'];
