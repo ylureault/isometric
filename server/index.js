@@ -46,8 +46,9 @@ app.get('/health', (req, res) => res.json({ status: 'ok', version: CONSTANTS.VER
 // Freine la recherche de code au hasard : 20 essais par minute et par adresse.
 const attempts = new Map();
 setInterval(() => attempts.clear(), 60000).unref();
+const visitor = (req) => (req.get('x-forwarded-for') || req.socket.remoteAddress || '').split(',')[0].trim();
 function tooMany(req) {
-  const ip = (req.get('x-forwarded-for') || req.socket.remoteAddress || '').split(',')[0].trim();
+  const ip = visitor(req);
   attempts.set(ip, (attempts.get(ip) || 0) + 1);
   return attempts.get(ip) > 20;
 }
@@ -91,7 +92,7 @@ app.get('/api/ice', (req, res) => res.set('Cache-Control', 'no-store').json({ ic
 
 mountImages(app, roomManager);
 const dashboard = mountDashboard(app, io, roomManager);
-mountScenes(app, mountPages(app, roomManager));
+mountScenes(app, mountPages(app, roomManager), visitor);
 const realtime = mountRealtime(io, roomManager);
 roomManager.setDestroyHook(realtime.releaseRoom);
 roomManager.setLoadHook(realtime.wakeRoom);

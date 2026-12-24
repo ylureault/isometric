@@ -349,7 +349,7 @@ Tout est dans `shared/constants.js`.
 
 **Débit par connexion** : 30 positions, 80 modifications de tableau, 20 autres événements par seconde. Un message toutes les 400 ms. Au-delà, le serveur répond `too_fast`.
 
-**Par adresse IP** : 20 essais par minute, créations et codes d'invitation confondus.
+**Par adresse IP** : 20 essais par minute, créations et codes d'invitation confondus. Et 100 scènes nouvelles par minute sur `/api/scene` : une scène déjà calculée ne compte pas, et l'iframe non plus, elle se calcule dans le navigateur.
 
 **Images** : le type est lu dans les octets, jamais dans ce que dit le navigateur. PNG, JPEG, WebP et GIF seulement. Elles sont servies sous un nom impossible à deviner, avec une politique qui interdit d'exécuter quoi que ce soit.
 
@@ -452,7 +452,7 @@ Vérifiez ensuite que `/health` affiche la bonne `version`. Les personnes en sal
 ## 16. Tester
 
 ```bash
-npm test                          # 172 tests : règles d'espace, salles, séance, scènes, serveur
+npm test                          # 176 tests : règles d'espace, salles, séance, scènes, serveur
 npm run test:e2e                  # 16 parcours réels dans Chromium
 npm run test:e2e -- voix ecran    # seulement ceux-là
 ```

@@ -93,6 +93,28 @@ describe('Pages et API', () => {
   });
 });
 
+describe('API de scènes', () => {
+  const ask = (q, from) => fetch(base + '/api/scene?' + q, { headers: { 'x-forwarded-for': from || '10.1.0.1' } });
+  test('décrit une scène, ouverte à tous, sans rien créer', async () => {
+    const before = rm.rooms.size, r = await ask('personnes=15&activite=collaborer&licorne=1'), d = await r.json();
+    expect(r.status).toBe(200); expect(r.headers.get('access-control-allow-origin')).toBe('*'); expect(r.headers.get('set-cookie')).toBeNull();
+    expect(d.scene.personnes).toHaveLength(15); expect(d.url).toBe(base + '/scene?activite=collaborer'); expect(d.iframe).toContain('/scene?activite=collaborer'); expect(d.notes).toHaveLength(1); expect(rm.rooms.size).toBe(before);
+    expect(await (await ask('activite=collaborer&personnes=15')).json()).toMatchObject({ scene: d.scene });
+  });
+  test('des réglages tordus ne cassent rien', async () => {
+    for (const q of ['personnes=-5', 'personnes=1e9', 'personnes=NaN', 'lieu=__proto__&activite=constructor', 'ecran=%3Cscript%3Ealert(1)%3C/script%3E', 'meubles=' + 'chaise:4,4;'.repeat(400), 'personnes=3&personnes=9', 'lieu[a]=b', 'graine=' + 'x'.repeat(4000)]) { const r = await ask(q); expect([q.slice(0, 40), r.status]).toEqual([q.slice(0, 40), 200]); expect((await r.json()).iframe).not.toContain('<script'); }
+  });
+  test('seule la scène s\'affiche sur un autre site', async () => {
+    const get = async (p) => (await fetch(base + p)).headers, scene = await get('/scene');
+    expect(scene.get('x-frame-options')).toBeNull(); expect(scene.get('content-security-policy')).toContain('frame-ancestors *'); expect(scene.get('permissions-policy')).toContain('microphone=()');
+    for (const p of ['/', '/scene/composer', '/r/abc', '/insuffle-read']) expect([p, (await get(p)).get('x-frame-options')]).toEqual([p, 'SAMEORIGIN']);
+  });
+  test('un visiteur qui abuse attend, les autres non', async () => {
+    let last; for (let i = 0; i < 101; i++) last = (await ask('personnes=1&salles=0&terrasse=non&lieu=vide&graine=g' + i, '10.1.0.9')).status;
+    expect(last).toBe(429); expect((await ask('personnes=1&salles=0&terrasse=non&lieu=vide&graine=g5', '10.1.0.9')).status).toBe(200); expect((await ask('personnes=2&lieu=vide', '10.1.0.10')).status).toBe(200);
+  });
+});
+
 describe('Changer d\'allure en pleine réunion', () => {
   test('le nouveau prénom et la nouvelle tenue arrivent chez les autres et restent au retour', async () => {
     const { roomId } = await create();

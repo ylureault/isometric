@@ -7,7 +7,7 @@ Salle de travail virtuelle en 3D isométrique. Serveur Node.js (Express + Socket
 ```bash
 npm install
 npm start          # http://localhost:3000, code de création : insuffle
-npm test           # 172 tests Jest, doivent rester verts
+npm test           # 176 tests Jest, doivent rester verts
 npm run test:e2e   # parcours réels dans Chromium (Playwright), voir tests/e2e/README.md
 node scripts/apercus.js   # refait les images du site (serveur lancé)
 ```
