@@ -17,6 +17,8 @@ const CONSTANTS = require('../shared/constants');
 const PORT = process.env.PORT || 3000;
 // '*' en développement, liste stricte en production via CLIENT_ORIGIN.
 const ORIGINS = process.env.CLIENT_ORIGIN ? process.env.CLIENT_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean) : '*';
+// Les sites qui peuvent afficher une salle dans leurs pages (<iframe>). Vide : aucun.
+const EMBED = (process.env.EMBED_ORIGINS === undefined ? 'https://la-facilitation.fr' : process.env.EMBED_ORIGINS).split(',').map((o) => o.trim()).filter((o) => /^https?:\/\/[a-z0-9.:-]+$/i.test(o));
 // On ne crée une salle qu'avec un code valide.
 const CREATE_CODE = (process.env.INSUFFLE_CREATE_CODE || 'insuffle').toLowerCase();
 const validCode = (code) => typeof code === 'string' && code.trim().toLowerCase() === CREATE_CODE;
@@ -37,6 +39,11 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self), geolocation=()');
+  // Seule la page d'une salle s'intègre, et seulement chez ces sites : l'accueil et le suivi restent fermés.
+  if (EMBED.length && /^\/(r\/[^/]+\/?|client\/room\.html)$/.test(req.path)) {
+    res.removeHeader('X-Frame-Options');
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'self' " + EMBED.join(' '));
+  }
   next();
 });
 app.use(express.json({ limit: '64kb' }));

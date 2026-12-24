@@ -116,7 +116,10 @@ describe('API de scènes', () => {
   test('seule la scène s\'affiche sur un autre site', async () => {
     const get = async (p) => (await fetch(base + p)).headers, scene = await get('/scene');
     expect(scene.get('x-frame-options')).toBeNull(); expect(scene.get('content-security-policy')).toContain('frame-ancestors *'); expect(scene.get('permissions-policy')).toContain('microphone=()');
-    for (const p of ['/', '/scene/composer', '/r/abc', '/insuffle-read']) expect([p, (await get(p)).get('x-frame-options')]).toEqual([p, 'SAMEORIGIN']);
+    for (const p of ['/', '/scene/composer', '/insuffle-read', '/api/rooms/abc']) expect([p, (await get(p)).get('x-frame-options')]).toEqual([p, 'SAMEORIGIN']);
+  });
+  test('une salle ne s\'affiche que chez les sites autorisés', async () => {
+    for (const p of ['/r/abc', '/client/room.html?room=abc']) { const h = (await fetch(base + p)).headers; expect([p, h.get('x-frame-options'), h.get('content-security-policy')]).toEqual([p, null, "frame-ancestors 'self' https://la-facilitation.fr"]); }
   });
   test('un visiteur qui abuse attend, les autres non', async () => {
     let last; for (let i = 0; i < 101; i++) last = (await ask('personnes=1&salles=0&terrasse=non&lieu=vide&graine=g' + i, '10.1.0.9')).status;

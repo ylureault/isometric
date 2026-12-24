@@ -127,6 +127,7 @@ Un hébergeur Node.js avec WebSockets, en HTTPS (sans HTTPS, pas de micro). Le d
 | `PORT` | `3000` | Port d'écoute |
 | `PUBLIC_URL` | déduit de la requête | Adresse publique, pour les aperçus de partage |
 | `CLIENT_ORIGIN` | toutes | Origines autorisées, séparées par des virgules |
+| `EMBED_ORIGINS` | `https://la-facilitation.fr` | Sites qui peuvent afficher une salle dans une `<iframe>`, séparés par des virgules. Vide : aucun. `#nom=Marie` à la fin du lien préremplit le prénom. |
 | `DATA_DIR` | `data/rooms` | Où sont gardées les salles |
 | `INSUFFLE_CREATE_CODE` | `insuffle` | Code demandé pour ouvrir une salle. **À changer en ligne** |
 | `INSUFFLE_ADMIN_KEY` | `insuffle-read` | Clé de la page de suivi. **À changer en ligne** |

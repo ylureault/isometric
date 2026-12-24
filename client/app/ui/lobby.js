@@ -25,6 +25,10 @@ export function lookEditor(look, onchange) {
   paint(); return root;
 }
 
+// Le site qui affiche la salle peut donner le prénom : …/r/ID#nom=Marie%20Dupont. Rien ne part au serveur.
+// Lu dès le chargement : main.js nettoie ensuite la barre d'adresse.
+const givenName = (new URLSearchParams(location.hash.slice(1)).get('nom') || '').trim().slice(0, 30);
+
 export async function lobby(roomId, info) {
   const look = savedLook(), old = local.json('insuffle_session', {});
   const w = game.world, stage = { x: 6, y: 5.6 };
@@ -49,7 +53,7 @@ export async function lobby(roomId, info) {
   };
 
   /* ---- Formulaire ---- */
-  const meter = el('i.meter'), name = el('input', { type: 'text', value: old.pseudo || '', placeholder: 'Votre prénom', maxLength: 30, autocomplete: 'given-name', enterKeyHint: 'go', required: true, 'aria-label': 'Votre prénom' });
+  const meter = el('i.meter'), name = el('input', { type: 'text', value: givenName || old.pseudo || '', placeholder: 'Votre prénom', maxLength: 30, autocomplete: 'given-name', enterKeyHint: 'go', required: true, 'aria-label': 'Votre prénom' });
   const pass = el('input', { type: 'password', placeholder: 'Mot de passe de la salle', autocomplete: 'off', 'aria-label': 'Mot de passe de la salle' }), passRow = el('label.field', { hidden: true }, el('span', {}, 'Mot de passe'), pass);
   const cam = el('video', { muted: true, autoplay: true, playsInline: true });
   let micOn = old.mic !== false, camOn = !!old.cam;
