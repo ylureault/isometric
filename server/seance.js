@@ -64,7 +64,7 @@ const methods = {
     const seen = new Set();
     room.agenda.steps = steps.slice(0, CONSTANTS.MAX_AGENDA_STEPS).filter((s) => s && typeof s === 'object').map((s) => {
       let id = keep(s.id, 'e'); if (seen.has(id)) id = newId('e'); seen.add(id);
-      return { id, title: text(s.title, 80) || 'Étape', minutes: clamp(Math.round(num(Number(s.minutes), 0) * 2) / 2, 0, 480), brief: text(s.brief, CONSTANTS.MAX_BRIEF_LENGTH) };
+      return { id, title: text(s.title, 80) || 'Étape', minutes: num(Number(s.minutes), 0) > 0 ? clamp(Math.round(num(Number(s.minutes), 0) * 2) / 2, 0.5, 480) : 0, brief: text(s.brief, CONSTANTS.MAX_BRIEF_LENGTH) };
     });
     // L'étape en cours a été retirée : la séance n'est plus sur une étape.
     const cancelled = room.agenda.current && !seen.has(room.agenda.current) ? this._closeStep(room) : null;

@@ -7,7 +7,7 @@ run('Animer un groupe', async (b) => {
   b.check('les outils d\'animation sont réservés', !(await c.isVisible('[data-k=animate]')) && await a.isVisible('[data-k=animate]'));
   await put(a, 10, 10); await a.click('[data-k=animate]');
   await a.click('.tile:has-text("Rassembler")'); await b.until('rassembler : tout le monde est autour', a, () => { const { S } = INSUFFLE.app; return [...S.people.values()].every((p) => Math.hypot(p.x - S.me.x, p.y - S.me.y) < 3.2); });
-  await a.click('.tile:has-text("Répartir")'); await a.click('dialog .chips >> text=3 groupes'); await a.click('dialog >> text=Répartir >> nth=-1'); await a.waitForTimeout(900);
+  await a.click('.tile:has-text("Répartir")'); await a.click('dialog .chips [data-v="3"]'); await a.click('dialog >> text=Lancer les groupes'); await a.waitForTimeout(900);
   const where = await a.evaluate(() => [...INSUFFLE.app.S.people.values()].map((p) => (p.zone ? p.zone.id : Math.round(p.x) + ',' + Math.round(p.y)))); b.check('répartir : trois groupes séparés', new Set(where).size === 3, where);
 
   await a.click('.tab-animate .chips [data-v="1"]'); await a.fill('.tab-animate input', 'Idées en silence'); await a.click('.tab-animate >> text=Démarrer');
